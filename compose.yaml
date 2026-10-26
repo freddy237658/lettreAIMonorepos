@@ -1,0 +1,62 @@
+services:
+  app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: lettreai-app
+    working_dir: /var/www/html
+    volumes:
+      - ./backend:/var/www/html
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_HOST=mysql
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - lettreai
+
+  mysql:
+    image: mysql:8.4
+    container_name: lettreai-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: lettreai
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: lettreai
+      MYSQL_PASSWORD: lettreai
+    ports:
+      - "3307:3306"
+    volumes:
+      - lettreai-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - lettreai
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: lettreai-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql
+      PMA_USER: root
+      PMA_PASSWORD: root
+    ports:
+      - "8080:80"
+    depends_on:
+      - mysql
+    networks:
+      - lettreai
+
+networks:
+  lettreai:
+    driver: bridge
+
+volumes:
+  lettreai-mysql-data:
+    driver: local
