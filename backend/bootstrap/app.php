@@ -1,9 +1,10 @@
 <?php
 
-
+use App\Exceptions\InsufficientCreditsException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use App\Exceptions\SubscriptionStateException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -15,15 +16,16 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->statefulApi();
 
-
-            // Donne un nom court ('admin') à notre middleware, utilisable
-    // directement dans les routes : ->middleware('admin')
-
-         $middleware->alias([
-        'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
-    ]);
-    
+        $middleware->alias([
+            'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
+        ]);
     })
+
+
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Situations normales, pas des bugs : on ne les écrit pas dans les logs d'erreurs.
+        $exceptions->dontReport([
+            InsufficientCreditsException::class,
+            SubscriptionStateException::class,
+        ]);
     })->create();

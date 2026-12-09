@@ -56,10 +56,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Subscription::class);
     }
 
-    public function activeSubscription(): HasMany
-    {
-        return $this->subscriptions()->where('status', 'actif');
-    }
+
 
     public function payments(): HasMany
     {
@@ -89,5 +86,48 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isAdmin(): bool
     {
         return $this->role?->name === 'admin';
+    }
+
+
+        /**
+     * Accès aux modèles Premium : admin, ou abonnement ACTIF à un plan autre que "gratuit".
+     * (Aucun utilisateur n'est Premium tant que le Module 7 n'a pas créé les plans.)
+     */
+    public function hasPremiumAccess(): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return $this->hasActivePlan(fn ($query) => $query->where('code', '!=', 'gratuit'));
+    }
+
+    /** Générations illimitées : admin, ou plan sans plafond de crédits (monthly_credits = null). */
+    public function hasUnlimitedCredits(): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return $this->hasActivePlan(fn ($query) => $query->whereNull('monthly_credits'));
+    }
+
+    /**
+     * Cherche un abonnement actif, non expiré, dont le plan vérifie la condition donnée.
+     * whereHas('plan', ...) = "dont la relation plan respecte cette condition".
+     */
+    private function hasActivePlan(\Closure $planConstraint): bool
+    {
+        return $this->subscriptions()
+            ->where('status', 'actif')
+            ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->whereHas('plan', $planConstraint)
+            ->exists();
+    }
+
+        public function activeSubscription(): HasMany
+    {
+        // Même définition de "actif" que partout ailleurs (statut ET date de fin).
+        return $this->subscriptions()->active();
     }
 }

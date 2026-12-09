@@ -28,4 +28,10 @@ class Plan extends Model
     {
         return $this->hasMany(Subscription::class);
     }
+
+        // Dans les URL, un plan se désigne par son code : /admin/plans/premium (et non /admin/plans/2).
+    public function getRouteKeyName(): string
+    {
+        return 'code';
+    }
 }

@@ -21,4 +21,14 @@ class Category extends Model
     {
         return $this->hasMany(LetterType::class);
     }
+
+
+    // Dit à Laravel : "pour cette classe, le binding par défaut dans les routes
+// se fait sur la colonne 'slug', pas sur 'id'".
+public function getRouteKeyName(): string
+{
+    return 'slug';
+}
+
+
 }

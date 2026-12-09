@@ -50,23 +50,31 @@ class AuthController extends Controller
         ], 201);
     }
 
-    public function login(LoginRequest $request)
-    {
-        $user = User::where('email', $request->email)->first();
+public function login(LoginRequest $request)
+{
+    $user = User::where('email', $request->email)->first();
 
-        if (! $user || ! Hash::check($request->password, $user->password)) {
-            throw ValidationException::withMessages([
-                'email' => ['Identifiants incorrects.'],
-            ]);
-        }
-
-        $token = $user->createToken('lettreai')->plainTextToken;
-
-        return response()->json([
-            'user' => new UserResource($user->load('role')),
-            'token' => $token,
+    if (! $user || ! Hash::check($request->password, $user->password)) {
+        throw ValidationException::withMessages([
+            'email' => ['Identifiants incorrects.'],
         ]);
     }
+
+    // Nouveau contrôle, ajouté avec le Module 2 : un compte suspendu
+    // ne doit jamais pouvoir générer de nouveau token.
+    if ($user->status === 'suspendu') {
+        throw ValidationException::withMessages([
+            'email' => ['Ce compte a été suspendu. Contactez le support.'],
+        ]);
+    }
+
+    $token = $user->createToken('lettreai')->plainTextToken;
+
+    return response()->json([
+        'user' => new UserResource($user->load('role')),
+        'token' => $token,
+    ]);
+}
 
     public function logout(Request $request)
     {

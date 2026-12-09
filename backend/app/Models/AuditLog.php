@@ -34,4 +34,22 @@ class AuditLog extends Model
     {
         return $this->morphTo();
     }
+
+
+        /**
+     * Raccourci : AuditLog::record('plan.updated', $plan, ['changes' => [...]]).
+     * N'y mettez JAMAIS de mot de passe, de clé API ni de contenu de lettre : uniquement des faits.
+     */
+    public static function record(string $action, ?Model $subject = null, array $metadata = []): void
+    {
+        static::create([
+            'user_id' => request()->user()?->id,
+            'action' => $action,
+            'auditable_type' => $subject?->getMorphClass(),
+            'auditable_id' => $subject?->getKey(),
+            'metadata' => $metadata ?: null,
+            'ip_address' => request()->ip(),
+            'created_at' => now(),
+        ]);
+    }
 }

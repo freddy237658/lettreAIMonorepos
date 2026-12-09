@@ -45,4 +45,12 @@ class Template extends Model
     {
         return $this->hasMany(Favorite::class);
     }
+
+    // Dit à Laravel : "pour cette classe, le binding par défaut dans les routes
+// se fait sur la colonne 'slug', pas sur 'id'".
+public function getRouteKeyName(): string
+{
+    return 'slug';
+}
+
 }

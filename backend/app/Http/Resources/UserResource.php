@@ -13,6 +13,7 @@ class UserResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+
         return [
             'id' => (string) $this->id,
             'firstName' => $this->first_name,
@@ -38,11 +39,23 @@ class UserResource extends JsonResource
             'notifyCredits' => $this->notify_credits,
             'notifyNews' => $this->notify_news,
 
-            // On ne stocke que le CHEMIN du fichier en base (ex. "avatars/xyz.jpg"),
-            // mais le frontend a besoin d'une URL complète pour afficher l'image.
-            // Storage::disk('public')->url() construit cette URL à la volée.
+        
+    
+
+            // NOUVEAU : URLs publiques de la photo et de la signature (disque "public").
+            // Nécessite : php artisan storage:link  (déjà fait si les avatars s'affichent).
             'photoUrl' => $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null,
             'signatureUrl' => $this->signature_path ? Storage::disk('public')->url($this->signature_path) : null,
+
+
+  
+                   'preferences' => [
+                'locale' => $this->locale ?? 'fr',
+                'defaultFont' => $this->default_font ?? 'sans',
+                'notifyLetters' => (bool) ($this->notify_letters ?? true),
+                'notifyCredits' => (bool) ($this->notify_credits ?? true),
+                'notifyNews' => (bool) ($this->notify_news ?? false),
+            ],
         ];
     }
 }
