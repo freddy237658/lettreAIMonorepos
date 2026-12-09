@@ -14,24 +14,19 @@ class StoreTemplateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // exists:categories,id vérifie que l'id envoyé correspond bien
-            // à une catégorie existante — impossible de créer un modèle
-            // "orphelin" pointant vers une catégorie inexistante.
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
+            // CHANGEMENT : la catégorie est désignée par son SLUG (c'est tout ce que le frontend connaît).
+            'category' => ['required', 'string', 'exists:categories,slug'],
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string'],
             'layout' => ['nullable', 'string', 'in:minimal,classic,band,sidebar'],
             'is_premium' => ['sometimes', 'boolean'],
             'is_popular' => ['sometimes', 'boolean'],
-
-            // Le design envoyé comme objet JSON depuis React, ex. :
-            // { "primaryColor": "#4f46e5", "fontFamily": "sans" }
             'design' => ['nullable', 'array'],
+            'design.primaryColor' => ['nullable', 'string', 'max:20'],
+            'design.accentColor' => ['nullable', 'string', 'max:20'],
             'design.fontFamily' => ['nullable', 'string', 'in:sans,serif'],
             'design.headerStyle' => ['nullable', 'string', 'max:50'],
             'design.logoPosition' => ['nullable', 'string', 'in:gauche,centre,droite'],
-            'design.primaryColor' => ['nullable', 'string', 'regex:/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/'],
-            'design.accentColor' => ['nullable', 'string', 'regex:/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/'],
         ];
     }
 }

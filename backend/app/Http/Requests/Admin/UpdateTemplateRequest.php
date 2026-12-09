@@ -14,7 +14,6 @@ class UpdateTemplateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            
             'category' => ['sometimes', 'string', 'exists:categories,slug'],
             'name' => ['sometimes', 'required', 'string', 'max:150'],
             'description' => ['sometimes', 'nullable', 'string'],
@@ -23,10 +22,6 @@ class UpdateTemplateRequest extends FormRequest
             'is_popular' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
             'design' => ['sometimes', 'nullable', 'array'],
-            'design.primaryColor' => ['nullable', 'string', 'regex:/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/'],
-            'design.accentColor' => ['nullable', 'string', 'regex:/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/'],
-
-           
         ];
     }
 }

@@ -13,11 +13,7 @@ use Illuminate\Support\Str;
 
 class TemplateController extends Controller
 {
-    /**
-     * Le cœur de la décision d'architecture expliquée en intro :
-     * retrouve (ou crée) le letter_type "générique" d'une catégorie,
-     * pour que l'admin n'ait JAMAIS à gérer ce concept directement.
-     */
+    /** Retrouve (ou crée) le "type de lettre" générique d'une catégorie : l'admin n'a jamais à le gérer. */
     private function resolveDefaultLetterType(Category $category): LetterType
     {
         return LetterType::firstOrCreate(
@@ -28,13 +24,13 @@ class TemplateController extends Controller
 
     public function store(StoreTemplateRequest $request)
     {
-        $category = Category::findOrFail($request->category_id);
+        $category = Category::where('slug', $request->input('category'))->firstOrFail();
         $letterType = $this->resolveDefaultLetterType($category);
 
         $template = Template::create([
             'letter_type_id' => $letterType->id,
             'name' => $request->name,
-            'slug' => Str::slug($request->name).'-'.Str::random(4), // suffixe aléatoire pour garantir l'unicité même avec 2 modèles de même nom
+            'slug' => Str::slug($request->name).'-'.Str::lower(Str::random(4)),
             'description' => $request->description,
             'layout' => $request->layout ?? 'classic',
             'design' => $request->design,
@@ -42,31 +38,26 @@ class TemplateController extends Controller
             'is_popular' => $request->boolean('is_popular'),
         ]);
 
-        return new TemplateResource($template->load('letterType.category'));
+        return new TemplateResource($template->load('letterType.category', 'fields'));
     }
 
     public function update(UpdateTemplateRequest $request, Template $template)
     {
         $data = $request->validated();
 
-        // Si l'admin change la catégorie du modèle, on recalcule son letter_type.
-        if (isset($data['category_id'])) {
-            $category = Category::findOrFail($data['category_id']);
+        if (isset($data['category'])) {
+            $category = Category::where('slug', $data['category'])->firstOrFail();
             $data['letter_type_id'] = $this->resolveDefaultLetterType($category)->id;
-            unset($data['category_id']); // cette colonne n'existe pas sur `templates`, inutile de la passer à update()
+            unset($data['category']);
         }
 
         $template->update($data);
 
-        return new TemplateResource($template->load('letterType.category'));
+        return new TemplateResource($template->load('letterType.category', 'fields'));
     }
 
     public function destroy(Template $template)
     {
-        // onDelete('restrict') sur letters.template_id (migration du Module 4
-        // à venir) empêchera la suppression d'un modèle déjà utilisé par
-        // des lettres existantes — Laravel renverra une erreur SQL claire
-        // dans ce cas, qu'on pourra intercepter proprement plus tard.
         $template->delete();
 
         return response()->json(['message' => 'Modèle supprimé.']);
