@@ -20,7 +20,8 @@ use App\Http\Controllers\Api\LetterController;
 use App\Http\Controllers\Api\LetterPdfController;
 use App\Http\Controllers\Api\Admin\AiSupervisionController;
 use App\Http\Controllers\Api\AIController;
-  use App\Http\Controllers\Api\PasswordController;
+  use App\Http\Controllers\Api\Admin\DesignAssetController;
+use App\Http\Controllers\Api\PasswordController;
 
 use App\Http\Controllers\Api\Admin\CreditCostController;
 use App\Http\Controllers\Api\Admin\PlanController as AdminPlanController;
@@ -149,9 +150,19 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/categories/{category}', [AdminCategoryController::class, 'update']);
         Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy']);
 
+        // --- Éditeur de modèles : brouillon → publié ---
+        Route::get('/templates', [AdminTemplateController::class, 'index']);
+        Route::get('/templates/{template}', [AdminTemplateController::class, 'show']);
         Route::post('/templates', [AdminTemplateController::class, 'store']);
         Route::put('/templates/{template}', [AdminTemplateController::class, 'update']);
+        Route::put('/templates/{template}/design', [AdminTemplateController::class, 'updateDesign']);
+        Route::post('/templates/{template}/publish', [AdminTemplateController::class, 'publish']);
+        Route::post('/templates/{template}/unpublish', [AdminTemplateController::class, 'unpublish']);
+        Route::post('/templates/{template}/duplicate', [AdminTemplateController::class, 'duplicate']);
         Route::delete('/templates/{template}', [AdminTemplateController::class, 'destroy']);
+
+        // Images de décoration (logos, motifs) utilisables dans l'éditeur.
+        Route::post('/design-assets', [DesignAssetController::class, 'store']);
 
         Route::post('/templates/{template}/fields', [AdminTemplateFieldController::class, 'store']);
         Route::put('/templates/{template}/fields/{field}', [AdminTemplateFieldController::class, 'update']);

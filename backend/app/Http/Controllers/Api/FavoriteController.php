@@ -18,7 +18,7 @@ class FavoriteController extends Controller
     {
         $templates = Template::whereHas('favoritedBy', function ($q) use ($request) {
             $q->where('user_id', $request->user()->id);
-        })->with('letterType.category')->get();
+        })->published()->with('letterType.category')->get();
 
         return TemplateResource::collection($templates);
     }

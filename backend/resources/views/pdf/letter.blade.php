@@ -6,7 +6,7 @@
     <style>
         {{-- DomPDF ne comprend que le CSS 2.1 : pas de flexbox ni de grid, d'où les tables et les positions fixes. --}}
         {{-- @page définit les marges de la feuille A4 ; les bandeaux "débordent" dans les marges grâce à des marges négatives. --}}
-        @page { margin: {{ $margin }}mm; }
+        @page { margin: {{ $pageMargin }}; }
         body { margin: 0; font-family: '{{ $font }}', sans-serif; font-size: {{ $fontSize }}pt; line-height: {{ $lineHeight }}; color: #1f2937; }
         p { margin: 0 0 {{ round($fontSize * 0.8, 1) }}pt 0; }
 
@@ -44,6 +44,10 @@
         .sidebar-sub { margin: 2pt 0 14pt 0; font-size: {{ round($fontSize * 0.8, 1) }}pt; text-transform: uppercase; letter-spacing: 1pt; color: #6b7280; }
         .sidebar-line { margin-bottom: 6pt; font-size: {{ round($fontSize * 0.78, 1) }}pt; color: #374151; }
         .with-sidebar { margin-left: 54mm; }
+
+        /* Mise en page "canvas" : éléments libres créés dans l'éditeur de modèles (positions en mm, déjà calculées) */
+        .cv-page { position: fixed; z-index: -1; }
+        .cv-img { display: block; width: 100%; height: 100%; }
     </style>
 </head>
 <body>

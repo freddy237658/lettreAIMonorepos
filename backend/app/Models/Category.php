@@ -10,11 +10,11 @@ class Category extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'slug', 'icon', 'description', 'position', 'is_active'];
+    protected $fillable = ['name', 'slug', 'icon', 'description', 'position', 'is_active', 'default_premium'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'default_premium' => 'boolean'];
     }
 
     public function letterTypes(): HasMany

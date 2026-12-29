@@ -2,6 +2,8 @@
 
 namespace App\Services\Pdf;
 
+use App\Services\Templates\DesignSanitizer;
+
 /**
  * Transforme les données d'une lettre en variables prêtes pour la vue Blade.
  *
@@ -13,6 +15,9 @@ final class LetterViewModel
 {
     public const LAYOUTS = ['minimal', 'classic', 'band', 'sidebar'];
 
+    /** Marge haute des pages 2, 3… pour un modèle « canvas » (l'en-tête décoratif n'est que sur la 1re page). */
+    private const CANVAS_NEXT_PAGE_TOP = 22;
+
     private const DEFAULT_PRIMARY = '#4f46e5';
     private const DEFAULT_ACCENT = '#7c3aed';
 
@@ -20,6 +25,7 @@ final class LetterViewModel
      * @param  array  $data  valeurs du formulaire dynamique (letters.data)
      * @param  array  $style  réglages de l'utilisateur (letters.style)
      * @param  array  $design  identité visuelle du modèle (templates.design)
+     * @param  \Closure|null  $assetUri  transforme un chemin d'image du design en « data URI » (fourni par le service)
      */
     public static function make(
         string $title,
@@ -30,8 +36,17 @@ final class LetterViewModel
         array $design,
         string $formattedDate,
         ?string $signatureUri,
+        ?\Closure $assetUri = null,
     ): array {
-        $layout = in_array($layout, self::LAYOUTS, true) ? $layout : 'classic';
+        // Un modèle créé dans l'éditeur (éléments libres) utilise la mise en page « canvas » ;
+        // les anciens modèles gardent leurs 4 mises en page fixes.
+        $isCanvas = DesignSanitizer::hasCanvas($design);
+        if ($isCanvas) {
+            // Défense en profondeur : même si la base contenait un design non nettoyé, rien de brut n'arrive au CSS.
+            $design = DesignSanitizer::sanitize($design);
+        }
+
+        $layout = $isCanvas ? 'canvas' : (in_array($layout, self::LAYOUTS, true) ? $layout : 'classic');
 
         // Priorité : réglage de l'utilisateur > design du modèle > valeur par défaut.
         $family = $style['fontFamily'] ?? $design['fontFamily'] ?? 'sans';
@@ -49,6 +64,9 @@ final class LetterViewModel
             'wide' => 30,
             default => 22,
         };
+        $pageMargin = $margin.'mm';
+        $headSpacer = 0.0;
+        $canvas = null;
 
         // --- Expéditeur : uniquement ce que l'utilisateur a réellement saisi ---
         $city = self::field($data, 'ville');
@@ -91,9 +109,22 @@ final class LetterViewModel
             $signatureAt = $endsWithName ? $last : count($blocks);
         }
 
+        if ($isCanvas) {
+            $m = $design['page']['margin'];
+            // @page ne peut pas avoir une marge haute différente sur la 1re page : on met une marge
+            // courte pour toutes les pages et on ajoute un espaceur (headSpacer) sous l'en-tête de la page 1.
+            $pageTop = min((float) $m['top'], self::CANVAS_NEXT_PAGE_TOP);
+            $headSpacer = round((float) $m['top'] - $pageTop, 1);
+            $pageMargin = sprintf('%smm %smm %smm %smm', $pageTop, $m['right'], $m['bottom'], $m['left']);
+            $canvas = self::buildCanvas($design, $pageTop, (float) $m['left'], $data, $contacts, $assetUri);
+        }
+
         return [
             'title' => $title,
             'layout' => $layout,
+            'pageMargin' => $pageMargin,
+            'headSpacer' => $headSpacer,
+            'canvas' => $canvas,
             'font' => $font,
             'fontSize' => $fontSize,
             'lineHeight' => $lineHeight,
@@ -113,6 +144,112 @@ final class LetterViewModel
             'paragraphs' => $paragraphs,
             'signature' => $signature,
             'signatureAt' => $signatureAt,
+        ];
+    }
+
+    /**
+     * Transforme les éléments du design en petits tableaux « prêts à afficher » : un style CSS
+     * déjà construit (toutes les valeurs viennent du DesignSanitizer, donc bornées/validées) et
+     * le texte découpé en lignes (échappé plus tard par Blade avec {{ }}).
+     */
+    private static function buildCanvas(array $design, float $originTop, float $originLeft, array $data, array $contacts, ?\Closure $assetUri): array
+    {
+        $mm = fn (float $v): string => rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.').'mm';
+        $f = fn (float $v): string => rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.');
+
+        // Jetons que l'admin peut taper dans un texte : {{nom}}, {{contacts}}…
+        $tokens = [
+            'nom' => self::field($data, 'nom') ?? '',
+            'profession' => self::field($data, 'profession') ?? '',
+            'adresse' => self::field($data, 'adresse') ?? '',
+            'ville' => self::field($data, 'ville') ?? '',
+            'telephone' => self::field($data, 'telephone') ?? '',
+            'email' => self::field($data, 'email') ?? '',
+            'contacts' => implode("\n", $contacts),
+        ];
+
+        $elements = [];
+        foreach ($design['elements'] as $el) {
+            // Les coordonnées du design sont mesurées depuis le coin de la FEUILLE ; les éléments
+            // positionnés par DomPDF se mesurent depuis la zone de texte : on retranche la marge.
+            $css = sprintf(
+                'position:%s; left:%s; top:%s; width:%s; height:%s;',
+                $el['repeat'] === 'all' ? 'fixed' : 'absolute',
+                $mm($el['x'] - $originLeft), $mm($el['y'] - $originTop), $mm($el['w']), $mm($el['h'])
+            );
+            if ($el['opacity'] < 1) {
+                $css .= ' opacity:'.$f($el['opacity']).';';
+            }
+
+            $out = ['type' => $el['type'], 'lines' => [], 'src' => null];
+
+            switch ($el['type']) {
+                case 'rect':
+                case 'ellipse':
+                    $sw = $el['stroke'] !== 'none' ? (float) $el['strokeWidth'] : 0.0;
+                    // DomPDF ajoute la bordure à la taille (pas de box-sizing) : on la retire pour rester fidèle à l'éditeur.
+                    $css = preg_replace('/width:[^;]+; height:[^;]+;/', sprintf('width:%s; height:%s;', $mm(max($el['w'] - 2 * $sw, 0.1)), $mm(max($el['h'] - 2 * $sw, 0.1))), $css);
+                    if ($el['fill'] !== 'none') {
+                        $css .= ' background-color:'.$el['fill'].';';
+                    }
+                    if ($sw > 0) {
+                        $css .= ' border:'.$mm($sw).' solid '.$el['stroke'].';';
+                    }
+                    // Ellipse = rectangle aux coins entièrement arrondis (même règle dans l'éditeur → aperçu identique).
+                    $radius = $el['type'] === 'ellipse' ? min($el['w'], $el['h']) / 2 : min((float) $el['radius'], min($el['w'], $el['h']) / 2);
+                    if ($radius > 0) {
+                        $css .= ' border-radius:'.$mm($radius).';';
+                    }
+                    break;
+
+                case 'line':
+                    if ($el['fill'] !== 'none') {
+                        $css .= ' background-color:'.$el['fill'].';';
+                    }
+                    break;
+
+                case 'text':
+                    $text = preg_replace_callback(
+                        '/\{\{\s*([a-z_]+)\s*\}\}/i',
+                        fn (array $m) => $tokens[strtolower($m[1])] ?? $m[0],
+                        $el['text']
+                    );
+                    $out['lines'] = explode("\n", str_replace(["\r\n", "\r"], "\n", $text));
+                    $family = match ($el['fontFamily']) {
+                        'serif' => "'DejaVu Serif'",
+                        'sans' => "'DejaVu Sans'",
+                        default => $design['fontFamily'] === 'serif' ? "'DejaVu Serif'" : "'DejaVu Sans'",
+                    };
+                    $css .= sprintf(
+                        ' font-family:%s; font-size:%spt; line-height:%s; color:%s; text-align:%s; font-weight:%s; font-style:%s;',
+                        $family, $f($el['fontSize']), $f($el['lineHeight']), $el['color'], $el['align'],
+                        $el['bold'] ? 'bold' : 'normal', $el['italic'] ? 'italic' : 'normal'
+                    );
+                    if ($el['uppercase']) {
+                        $css .= ' text-transform:uppercase;';
+                    }
+                    if ($el['letterSpacing'] > 0) {
+                        $css .= ' letter-spacing:'.$f($el['letterSpacing']).'pt;';
+                    }
+                    break;
+
+                case 'image':
+                    $out['src'] = $assetUri ? $assetUri($el['src']) : null;
+                    if ($out['src'] === null) {
+                        continue 2; // image introuvable ou format non géré : on l'ignore plutôt que de casser tout le PDF
+                    }
+                    break;
+            }
+
+            $out['style'] = $css;
+            $elements[] = $out;
+        }
+
+        return [
+            'background' => $design['page']['background'] === '#ffffff' ? null : $design['page']['background'],
+            'originTop' => $originTop,
+            'originLeft' => $originLeft,
+            'elements' => $elements,
         ];
     }
 

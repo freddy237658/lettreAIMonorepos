@@ -16,6 +16,8 @@ class CategoryResource extends JsonResource
             'name' => $this->name,
             'icon' => $this->icon,
             'description' => $this->description,
+            // Les modèles de cette catégorie sont-ils payants par défaut ? (l'éditeur pré-coche « Premium »)
+            'defaultPremium' => (bool) $this->default_premium,
 
             // whenLoaded : n'inclut 'templatesCount' QUE si le contrôleur a
             // explicitement demandé ce calcul (withCount) — évite une requête

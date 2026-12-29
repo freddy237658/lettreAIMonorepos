@@ -31,7 +31,7 @@ class AIController extends Controller
         $user = $request->user();
 
         $template = Template::where('slug', $request->input('template_id'))
-            ->where('is_active', true)
+            ->published()
             ->with('fields')
             ->firstOrFail();
 

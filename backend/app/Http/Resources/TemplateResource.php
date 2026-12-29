@@ -21,7 +21,10 @@ class TemplateResource extends JsonResource
             'categoryId' => $this->letterType->category->slug,
 
             'layout' => $this->layout,
-            'design' => $this->design,
+            'design' => $this->designWithUrls(),
+            'status' => $this->status,
+            'isActive' => (bool) $this->is_active,
+            'publishedAt' => $this->published_at?->toIso8601String(),
             'isPremium' => $this->is_premium,
             'isPopular' => $this->is_popular,
             'rating' => (float) $this->rating,
@@ -36,5 +39,28 @@ class TemplateResource extends JsonResource
                 'fields' => TemplateFieldResource::collection($this->fields),
             ]),
         ];
+    }
+
+    /**
+     * Le design est stocké avec des chemins d'images relatifs (« template-assets/xxx.png »).
+     * Le navigateur a besoin d'une URL complète : on l'ajoute ici, à la volée, sans la stocker.
+     */
+    private function designWithUrls(): ?array
+    {
+        $design = $this->design;
+
+        if (! is_array($design) || empty($design['elements'])) {
+            return $design;
+        }
+
+        $design['elements'] = array_map(function (array $el) {
+            if (($el['type'] ?? null) === 'image' && ! empty($el['src'])) {
+                $el['url'] = Storage::disk('public')->url($el['src']);
+            }
+
+            return $el;
+        }, $design['elements']);
+
+        return $design;
     }
 }

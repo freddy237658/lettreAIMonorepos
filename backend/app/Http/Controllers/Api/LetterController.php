@@ -39,7 +39,16 @@ class LetterController extends Controller
     {
         // On retrouve le VRAI modèle (avec son id numérique) à partir
         // du slug envoyé par React.
-        $template = Template::where('slug', $request->template_id)->firstOrFail();
+        $template = Template::published()->where('slug', $request->template_id)->firstOrFail();
+
+        // Même règle que pour la génération IA : le cadenas de l'interface n'est qu'un confort,
+        // sans cette vérification un utilisateur gratuit pourrait enregistrer un modèle Premium.
+        if ($template->is_premium && ! $request->user()->hasPremiumAccess()) {
+            return response()->json([
+                'message' => 'Ce modèle est réservé aux abonnés Premium.',
+                'code' => 'premium_required',
+            ], 403);
+        }
 
         $letter = $request->user()->letters()->create([
             'template_id' => $template->id,

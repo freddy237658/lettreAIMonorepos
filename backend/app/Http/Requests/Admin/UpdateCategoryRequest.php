@@ -19,6 +19,7 @@ class UpdateCategoryRequest extends FormRequest
             'description' => ['sometimes', 'nullable', 'string'],
             'position' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
+            'default_premium' => ['sometimes', 'boolean'],
         ];
     }
 }

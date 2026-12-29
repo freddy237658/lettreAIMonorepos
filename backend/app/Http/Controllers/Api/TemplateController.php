@@ -15,8 +15,9 @@ class TemplateController extends Controller
      */
     public function index(Request $request)
     {
+        // published() = actif ET publié : les brouillons restent invisibles pour les utilisateurs.
         $query = Template::query()
-            ->where('is_active', true)
+            ->published()
             // with() précharge la chaîne template → letterType → category
             // en 1 requête SQL groupée (évite le problème N+1 vu au Module 2).
             ->with('letterType.category');
@@ -51,6 +52,9 @@ class TemplateController extends Controller
      */
     public function show(Template $template)
     {
+        // Un brouillon n'existe pas pour le public : 404 (l'admin passe par /api/admin/templates/{slug}).
+        abort_unless($template->isPublished(), 404);
+
         $template->load(['letterType.category', 'fields']);
 
         return new TemplateResource($template);

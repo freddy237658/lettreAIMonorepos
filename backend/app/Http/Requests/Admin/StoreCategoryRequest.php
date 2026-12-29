@@ -15,22 +15,13 @@ class StoreCategoryRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'name' => ['required', 'string', 'max:100'],
             'icon' => ['nullable', 'string', 'max:50'], // ex. "bi-briefcase-fill"
-            'position' => ['nullable', 'integer', 'min:0'],
-
-                   // CHANGEMENT : la catégorie est désignée par son SLUG (c'est tout ce que le frontend connaît).
-            'category' => ['required', 'string', 'exists:categories,slug'],
-            'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string'],
-            'layout' => ['nullable', 'string', 'in:minimal,classic,band,sidebar'],
-            'is_premium' => ['sometimes', 'boolean'],
-            'is_popular' => ['sometimes', 'boolean'],
-            'design' => ['nullable', 'array'],
-            'design.primaryColor' => ['nullable', 'string', 'max:20'],
-            'design.accentColor' => ['nullable', 'string', 'max:20'],
-            'design.fontFamily' => ['nullable', 'string', 'in:sans,serif'],
-            'design.headerStyle' => ['nullable', 'string', 'max:50'],
-            'design.logoPosition' => ['nullable', 'string', 'in:gauche,centre,droite'],
+            'position' => ['nullable', 'integer', 'min:0'],
+            'is_active' => ['sometimes', 'boolean'],
+            // Les modèles de cette catégorie sont payants par défaut (pré-coche « Premium » dans l'éditeur).
+            'default_premium' => ['sometimes', 'boolean'],
         ];
     }
 }

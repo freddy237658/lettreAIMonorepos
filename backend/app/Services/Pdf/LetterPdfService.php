@@ -11,7 +11,7 @@ class LetterPdfService
 {
     // À incrémenter dès qu'on modifie les vues Blade ou LetterViewModel :
     // les PDF déjà enregistrés deviennent obsolètes et sont régénérés.
-    private const RENDER_VERSION = 1;
+    private const RENDER_VERSION = 2; // 2 : mise en page « canvas » (éditeur de modèles)
 
     // Disque PRIVÉ (storage/app/private) : une lettre contient des données personnelles,
     // elle ne doit jamais être accessible par une simple URL (§11, §18).
@@ -69,6 +69,8 @@ class LetterPdfService
             // La signature est celle du PROPRIÉTAIRE de la lettre (pas de la personne qui
             // télécharge : un admin peut ouvrir la lettre d'un autre via la Policy).
             signatureUri: $this->signatureDataUri($letter->user->signature_path),
+            // Images de décoration d'un modèle « canvas » (déposées via l'API d'upload de l'admin).
+            assetUri: fn (string $path): ?string => $this->signatureDataUri($path),
         );
     }
 
@@ -76,6 +78,7 @@ class LetterPdfService
      * Intègre l'image dans le HTML sous forme de "data URI" (image encodée en base64).
      * Plus simple et plus sûr que de donner à DomPDF un chemin de fichier à lire.
      */
+    /** Sert aussi aux images de décoration : même disque public, mêmes formats fiables (PNG/JPEG). */
     private function signatureDataUri(?string $path): ?string
     {
         if (! $path) {
