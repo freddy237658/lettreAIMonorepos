@@ -2,24 +2,46 @@
  * AdminCatalog — gestion du catalogue (API : /admin/categories, /admin/templates, /admin/templates/{slug}/fields).
  * Après chaque modification, on recharge le catalogue public pour que tout le site soit à jour.
  */
-import { useEffect, useState } from 'react'
-import type { FieldType, PaperLayout, Template, TemplateField } from '@/types'
-import { useCatalog } from '@/context/CatalogContext'
-import { api, errorMessage } from '@/services/api'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import type { FieldType, Template, TemplateField } from '@/types'
+import { mapTemplate, useCatalog, type ApiTemplate } from '@/context/CatalogContext'
+import { hasCanvas } from '@/types/design'
+import { DesignCanvas } from '@/components/design/DesignCanvas'
+import { api, errorMessage, unwrap } from '@/services/api'
 import { Badge } from '@/components/ui/Primitives'
 import { Button } from '@/components/ui/Button'
 
 const FIELD_TYPES: FieldType[] = ['text', 'textarea', 'email', 'tel', 'date', 'select']
-const LAYOUTS: PaperLayout[] = ['classic', 'minimal', 'band', 'sidebar']
 
 export default function AdminCatalog() {
-  const { categories, templates, reload, loadTemplate, loading } = useCatalog()
+  const { categories, reload: reloadPublic, loading } = useCatalog()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  // L'admin voit TOUS les modèles (brouillons compris) : on ne passe pas par le catalogue public.
+  const [templates, setTemplates] = useState<Template[]>([])
+  const loadAdminTemplates = useCallback(async () => {
+    const list = unwrap<ApiTemplate[]>(await api.get('/admin/templates'))
+    setTemplates(list.map(mapTemplate))
+  }, [])
+  const loadTemplate = useCallback(async (slug: string): Promise<Template | null> => {
+    try {
+      return mapTemplate(unwrap<ApiTemplate>(await api.get(`/admin/templates/${slug}`)))
+    } catch {
+      return null
+    }
+  }, [])
+  /** Recharge la liste admin ET le catalogue public (pour que tout le site reste à jour). */
+  const reload = useCallback(async () => {
+    await Promise.all([loadAdminTemplates(), reloadPublic()])
+  }, [loadAdminTemplates, reloadPublic])
+
   const [tab, setTab] = useState<'categories' | 'modeles'>('modeles')
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(params.get('modele'))
   const [editing, setEditing] = useState<Template | null>(null)
   const [fields, setFields] = useState<TemplateField[]>([])
   const [newCatName, setNewCatName] = useState('')
-  const [newTpl, setNewTpl] = useState({ name: '', category: '', layout: 'classic' as PaperLayout })
+  const [newTpl, setNewTpl] = useState({ name: '', category: '' })
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   async function act(fn: () => Promise<void>, ok?: string) {
@@ -31,6 +53,10 @@ export default function AdminCatalog() {
       setMsg({ ok: false, text: errorMessage(e) })
     }
   }
+
+  useEffect(() => {
+    loadAdminTemplates().catch((e) => setMsg({ ok: false, text: errorMessage(e) }))
+  }, [loadAdminTemplates])
 
   // Charge les champs du modèle sélectionné (le détail contient le schéma complet)
   useEffect(() => {
@@ -46,7 +72,10 @@ export default function AdminCatalog() {
 
   const refreshAll = async (keepEditing = true) => {
     await reload()
-    if (!keepEditing) setEditingId(null)
+    if (!keepEditing) {
+      setEditingId(null)
+      if (params.has('modele')) setParams({}, { replace: true })
+    }
   }
 
   const addCategory = () =>
@@ -78,13 +107,33 @@ export default function AdminCatalog() {
       await refreshAll()
     }, 'Modèle supprimé.')
 
+  // Création : le modèle naît en BROUILLON puis on ouvre directement l'éditeur visuel.
   const addTemplate = () =>
     act(async () => {
       if (!newTpl.name.trim() || !newTpl.category) throw new Error('Indiquez un nom et une catégorie.')
-      await api.post('/admin/templates', { name: newTpl.name.trim(), category: newTpl.category, layout: newTpl.layout })
-      setNewTpl({ name: '', category: newTpl.category, layout: newTpl.layout })
-      await refreshAll()
-    }, 'Modèle créé : ajoutez maintenant ses champs.')
+      const created = unwrap<ApiTemplate>(await api.post('/admin/templates', { name: newTpl.name.trim(), category: newTpl.category }))
+      setNewTpl({ name: '', category: newTpl.category })
+      await reload()
+      navigate(`/admin/modeles/${created.id}/editeur?nouveau=1`)
+    })
+
+  const duplicateTemplate = (slug: string) =>
+    act(async () => {
+      await api.post(`/admin/templates/${slug}/duplicate`)
+      await reload()
+    }, 'Modèle dupliqué (en brouillon).')
+
+  const setPublished = (slug: string, publish: boolean) =>
+    act(async () => {
+      await api.post(`/admin/templates/${slug}/${publish ? 'publish' : 'unpublish'}`)
+      await reload()
+    }, publish ? 'Modèle publié : il est visible dans le catalogue.' : 'Modèle retiré du catalogue (brouillon).')
+
+  const toggleCategoryPremium = (slug: string, value: boolean) =>
+    act(async () => {
+      await api.put(`/admin/categories/${slug}`, { default_premium: value })
+      await reloadPublic()
+    }, value ? 'Les nouveaux modèles de cette catégorie seront Premium par défaut.' : 'Les nouveaux modèles de cette catégorie seront gratuits par défaut.')
 
   const fieldPayload = (f: TemplateField, position: number) => ({
     name: f.name,
@@ -159,9 +208,14 @@ export default function AdminCatalog() {
                     <p className="text-xs text-slate-400">{templates.filter((t) => t.categoryId === c.id).length} modèles</p>
                   </div>
                 </div>
-                <button type="button" onClick={() => removeCategory(c.id)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500" aria-label="Supprimer">
-                  <i className="bi bi-trash3" aria-hidden />
-                </button>
+                <div className="flex items-center gap-3">
+                  <button type="button" onClick={() => toggleCategoryPremium(c.id, !c.defaultPremium)} title="Les nouveaux modèles de cette catégorie seront Premium (payants) par défaut" aria-pressed={!!c.defaultPremium}>
+                    <Badge tone={c.defaultPremium ? 'violet' : 'slate'}>{c.defaultPremium ? 'Payante par défaut' : 'Gratuite par défaut'}</Badge>
+                  </button>
+                  <button type="button" onClick={() => removeCategory(c.id)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500" aria-label="Supprimer">
+                    <i className="bi bi-trash3" aria-hidden />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -180,15 +234,8 @@ export default function AdminCatalog() {
                 </option>
               ))}
             </select>
-            <select value={newTpl.layout} onChange={(e) => setNewTpl((n) => ({ ...n, layout: e.target.value as PaperLayout }))} className={input}>
-              {LAYOUTS.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            <Button icon={<i className="bi bi-plus-lg" />} onClick={addTemplate}>
-              Créer
+            <Button icon={<i className="bi bi-brush" />} onClick={addTemplate}>
+              Créer et ouvrir l’éditeur
             </Button>
           </div>
 
@@ -199,6 +246,7 @@ export default function AdminCatalog() {
                   <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
                     <th className="px-4 py-3 font-semibold">Modèle</th>
                     <th className="px-4 py-3 font-semibold">Catégorie</th>
+                    <th className="px-4 py-3 font-semibold">Statut</th>
                     <th className="px-4 py-3 font-semibold">Premium</th>
                     <th className="px-4 py-3 font-semibold">Populaire</th>
                     <th className="px-4 py-3 text-right font-semibold">Action</th>
@@ -208,11 +256,27 @@ export default function AdminCatalog() {
                   {templates.map((t) => (
                     <tr key={t.id} className={`border-b border-slate-50 last:border-0 ${editingId === t.id ? 'bg-indigo-50/40' : ''}`}>
                       <td className="px-4 py-3">
-                        <button type="button" onClick={() => setEditingId(t.id)} className="font-medium text-slate-800 hover:text-indigo-700">
-                          {t.name}
-                        </button>
+                        <div className="flex items-center gap-3">
+                          {hasCanvas(t.design) ? (
+                            <div className="w-9 shrink-0 overflow-hidden rounded border border-slate-200">
+                              <DesignCanvas design={t.design} showBody={false} />
+                            </div>
+                          ) : (
+                            <div className="flex h-[51px] w-9 shrink-0 items-center justify-center rounded border border-dashed border-slate-200 text-slate-300" title="Pas encore de design">
+                              <i className="bi bi-file-earmark" aria-hidden />
+                            </div>
+                          )}
+                          <button type="button" onClick={() => setEditingId(t.id)} className="font-medium text-slate-800 hover:text-indigo-700">
+                            {t.name}
+                          </button>
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-slate-500">{categories.find((c) => c.id === t.categoryId)?.name ?? '—'}</td>
+                      <td className="px-4 py-3">
+                        <button type="button" onClick={() => setPublished(t.id, t.status !== 'published')} title={t.status === 'published' ? 'Cliquer pour dépublier' : 'Cliquer pour publier'}>
+                          <Badge tone={t.status === 'published' ? 'emerald' : 'amber'}>{t.status === 'published' ? 'Publié' : 'Brouillon'}</Badge>
+                        </button>
+                      </td>
                       <td className="px-4 py-3">
                         <button type="button" onClick={() => patchTemplate(t.id, { is_premium: !t.isPremium })}>
                           <Badge tone={t.isPremium ? 'violet' : 'slate'}>{t.isPremium ? 'Premium' : 'Gratuit'}</Badge>
@@ -223,13 +287,26 @@ export default function AdminCatalog() {
                           <Badge tone={t.popular ? 'amber' : 'slate'}>{t.popular ? 'Oui' : 'Non'}</Badge>
                         </button>
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <button type="button" onClick={() => removeTemplate(t.id)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500" aria-label="Supprimer">
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <Link to={`/admin/modeles/${t.id}/editeur`} className="mr-1 inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
+                          <i className="bi bi-brush" aria-hidden /> Design
+                        </Link>
+                        <button type="button" onClick={() => duplicateTemplate(t.id)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Dupliquer" title="Dupliquer">
+                          <i className="bi bi-copy" aria-hidden />
+                        </button>
+                        <button type="button" onClick={() => removeTemplate(t.id)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500" aria-label="Supprimer">
                           <i className="bi bi-trash3" aria-hidden />
                         </button>
                       </td>
                     </tr>
                   ))}
+                  {templates.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-400">
+                        Aucun modèle pour l’instant. Créez-en un ci-dessus : l’éditeur visuel s’ouvre aussitôt.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

@@ -35,6 +35,7 @@ import AdminPricing from '@/pages/admin/AdminPricing'
 import AdminPayments from '@/pages/admin/AdminPayments'
 import AdminAI from '@/pages/admin/AdminAI'
 import AdminContent from '@/pages/admin/AdminContent'
+import AdminTemplateEditor from '@/pages/admin/AdminTemplateEditor'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -84,6 +85,7 @@ export default function App() {
           <Route index element={<AdminDashboard />} />
           <Route path="utilisateurs" element={<AdminUsers />} />
           <Route path="catalogue" element={<AdminCatalog />} />
+          <Route path="modeles/:slug/editeur" element={<AdminTemplateEditor />} />
           <Route path="tarification" element={<AdminPricing />} />
           <Route path="paiements" element={<AdminPayments />} />
           <Route path="ia" element={<AdminAI />} />

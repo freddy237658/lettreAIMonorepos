@@ -8,6 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Category, PaperLayout, Template, TemplateField } from '@/types'
 import { CATEGORIES as STYLES } from '@/data/categories'
+import type { DesignDoc, TemplateStatus } from '@/types/design'
 import { api, errorMessage, unwrap } from '@/services/api'
 
 interface ApiCategory {
@@ -16,9 +17,10 @@ interface ApiCategory {
   icon: string
   description: string | null
   templatesCount?: number
+  defaultPremium?: boolean
 }
 
-interface ApiTemplate {
+export interface ApiTemplate {
   id: string
   name: string
   description: string | null
@@ -29,6 +31,8 @@ interface ApiTemplate {
   rating?: number
   ratingCount?: number
   fields?: TemplateField[]
+  design?: DesignDoc | null
+  status?: TemplateStatus
 }
 
 const DEFAULT_STYLE = {
@@ -47,6 +51,7 @@ export function mapCategory(c: ApiCategory): Category {
     name: c.name,
     icon: c.icon || 'bi-folder-fill',
     description: c.description ?? '',
+    defaultPremium: !!c.defaultPremium,
   }
 }
 
@@ -63,6 +68,8 @@ export function mapTemplate(t: ApiTemplate): Template {
     fields: (t.fields ?? []).map((f) => ({ ...f, required: !!f.required, half: !!f.half, options: f.options ?? undefined, placeholder: f.placeholder ?? undefined })),
     rating: t.rating,
     ratingCount: t.ratingCount,
+    design: t.design ?? null,
+    status: t.status,
   }
 }
 

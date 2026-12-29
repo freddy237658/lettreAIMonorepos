@@ -1,5 +1,6 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCatalog } from '@/context/CatalogContext'
+import { TemplateThumb } from '@/components/design/TemplateThumb'
 import { Badge } from '@/components/ui/Primitives'
 import { Button, LinkButton } from '@/components/ui/Button'
 import { useAuth } from '@/context/AuthContext'
@@ -52,14 +53,8 @@ export default function TemplateDetail() {
 
       <div className="mt-6 grid gap-10 lg:grid-cols-2 lg:items-start">
         <div className="flex items-center justify-center rounded-3xl bg-gradient-to-b from-slate-50 to-white p-10">
-          <div className="w-64 rounded-lg bg-white p-6 paper-shadow">
-            <div className="mb-4 h-2 w-1/2 rounded bg-slate-200" />
-            <div className="space-y-2">
-              {Array.from({ length: 7 }).map((_, i) => (
-                <div key={i} className={`h-1.5 rounded bg-slate-100 ${i % 3 === 2 ? 'w-2/3' : 'w-full'}`} />
-              ))}
-            </div>
-            <div className="mt-6 h-2 w-1/3 rounded bg-slate-200" />
+          <div className="w-72 max-w-full">
+            <TemplateThumb template={template} />
           </div>
         </div>
 

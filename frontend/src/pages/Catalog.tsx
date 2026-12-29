@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useCatalog } from '@/context/CatalogContext'
+import { TemplateThumb } from '@/components/design/TemplateThumb'
 import { Badge } from '@/components/ui/Primitives'
 import { useLetters } from '@/context/LetterContext'
 import { useAuth } from '@/context/AuthContext'
@@ -111,16 +112,8 @@ export default function Catalog() {
           return (
             <div key={t.id} className="group relative overflow-hidden rounded-2xl border border-slate-100 bg-white transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-200/60">
               <Link to={`/modeles/${t.id}`} className="block">
-                <div className="flex h-40 items-center justify-center bg-gradient-to-b from-slate-50 to-white p-6">
-                  <div className="h-full w-28 rounded-md bg-white paper-shadow">
-                    <div className="space-y-1.5 p-3">
-                      <div className="h-1.5 w-4/5 rounded bg-slate-100" />
-                      <div className="h-1.5 w-full rounded bg-slate-100" />
-                      <div className="h-1.5 w-3/5 rounded bg-slate-100" />
-                      <div className="mt-3 h-1.5 w-full rounded bg-slate-100" />
-                      <div className="h-1.5 w-4/5 rounded bg-slate-100" />
-                    </div>
-                  </div>
+                <div className="flex h-48 items-center justify-center bg-gradient-to-b from-slate-50 to-white p-4">
+                  <TemplateThumb template={t} showBody={false} className="h-full" />
                 </div>
               </Link>
               <div className="p-4">

@@ -1,3 +1,4 @@
+import type { DesignDoc, TemplateStatus } from './design'
 export type FieldType = 'text' | 'textarea' | 'email' | 'tel' | 'date' | 'select'
 
 /** Schéma d'un champ de formulaire : sera fourni par l'API Laravel (template_fields). */
@@ -34,6 +35,8 @@ export interface Category {
   card: string
   iconBox: string
   accent: string
+  /** Réglage admin : les nouveaux modèles de cette catégorie sont Premium par défaut. */
+  defaultPremium?: boolean
 }
 
 export interface Template {
@@ -48,6 +51,10 @@ export interface Template {
   fields: TemplateField[]
   rating?: number
   ratingCount?: number
+  /** Design visuel créé dans l'éditeur de modèles (éléments libres). Absent pour les anciens modèles. */
+  design?: DesignDoc | null
+  /** Cycle de vie (visible surtout côté admin ; le catalogue public ne renvoie que des modèles publiés). */
+  status?: TemplateStatus
 }
 
 export interface LetterVersion {
