@@ -5,6 +5,10 @@
     <title>{{ $title }}</title>
     <style>
         {{-- DomPDF ne comprend que le CSS 2.1 : pas de flexbox ni de grid, d'où les tables et les positions fixes. --}}
+        {{-- Polices du design (catalogue OFL) : fichiers TTF dans resources/fonts, lus par DomPDF. --}}
+        @foreach($fontFaces as $face)
+        @font-face { font-family: '{{ $face['family'] }}'; font-weight: {{ $face['weight'] }}; font-style: {{ $face['style'] }}; src: url('{{ $face['path'] }}') format('truetype'); }
+        @endforeach
         {{-- @page définit les marges de la feuille A4 ; les bandeaux "débordent" dans les marges grâce à des marges négatives. --}}
         @page { margin: {{ $pageMargin }}; }
         body { margin: 0; font-family: '{{ $font }}', sans-serif; font-size: {{ $fontSize }}pt; line-height: {{ $lineHeight }}; color: #1f2937; }

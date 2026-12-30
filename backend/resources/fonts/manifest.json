@@ -1,0 +1,140 @@
+{
+  "montserrat": {
+    "label": "Montserrat",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "poppins": {
+    "label": "Poppins",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "raleway": {
+    "label": "Raleway",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "lato": {
+    "label": "Lato",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "opensans": {
+    "label": "Open Sans",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "roboto": {
+    "label": "Roboto",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "nunito": {
+    "label": "Nunito",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "worksans": {
+    "label": "Work Sans",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "inter": {
+    "label": "Inter",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "playfair": {
+    "label": "Playfair Display",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "merriweather": {
+    "label": "Merriweather",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "lora": {
+    "label": "Lora",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "cormorant": {
+    "label": "Cormorant Garamond",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "baskerville": {
+    "label": "Libre Baskerville",
+    "variants": [
+      "regular",
+      "bold",
+      "italic"
+    ]
+  },
+  "oswald": {
+    "label": "Oswald",
+    "variants": [
+      "regular",
+      "bold"
+    ]
+  },
+  "bebas": {
+    "label": "Bebas Neue",
+    "variants": [
+      "regular"
+    ]
+  },
+  "dancing": {
+    "label": "Dancing Script",
+    "variants": [
+      "regular",
+      "bold"
+    ]
+  },
+  "greatvibes": {
+    "label": "Great Vibes",
+    "variants": [
+      "regular"
+    ]
+  }
+}

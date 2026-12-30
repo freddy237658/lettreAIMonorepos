@@ -5,13 +5,14 @@ namespace App\Services\Pdf;
 use App\Models\Letter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
 class LetterPdfService
 {
     // À incrémenter dès qu'on modifie les vues Blade ou LetterViewModel :
     // les PDF déjà enregistrés deviennent obsolètes et sont régénérés.
-    private const RENDER_VERSION = 2; // 2 : mise en page « canvas » (éditeur de modèles)
+    private const RENDER_VERSION = 3; // 2 : mise en page « canvas » ; 3 : polices, formes/icônes SVG, photo, signature
 
     // Disque PRIVÉ (storage/app/private) : une lettre contient des données personnelles,
     // elle ne doit jamais être accessible par une simple URL (§11, §18).
@@ -32,6 +33,9 @@ class LetterPdfService
         if ($letter->pdf_path === $path && $disk->exists($path)) {
             return $path; // déjà généré, rien n'a changé
         }
+
+        // DomPDF installe les polices @font-face dans ce dossier (cache) : il doit exister et être inscriptible.
+        File::ensureDirectoryExists(storage_path('fonts'));
 
         $binary = Pdf::loadView('pdf.letter', $this->viewData($letter))
             ->setPaper('a4', 'portrait')
@@ -71,7 +75,23 @@ class LetterPdfService
             signatureUri: $this->signatureDataUri($letter->user->signature_path),
             // Images de décoration d'un modèle « canvas » (déposées via l'API d'upload de l'admin).
             assetUri: fn (string $path): ?string => $this->signatureDataUri($path),
+            // Photo de profil et signature placées librement dans le design (découpées/ajustées à la boîte).
+            photoUri: fn (array $el): ?string => $this->userImage($letter->user, $el),
         );
+    }
+
+    /** Photo (rognée + masque) ou signature (ajustée) de l'utilisateur, aux dimensions de l'élément du design. */
+    private function userImage(\App\Models\User $user, array $el): ?string
+    {
+        $path = $el['type'] === 'photo' ? $user->photo_path : $user->signature_path;
+        $disk = Storage::disk('public');
+        if (! $path || ! $disk->exists($path) || ! in_array($disk->mimeType($path), ['image/png', 'image/jpeg'], true)) {
+            return null;
+        }
+
+        return $el['type'] === 'photo'
+            ? PhotoMask::render($disk->get($path), $el['w'], $el['h'], $el['mask'], $el['radius'], $el['stroke'], $el['strokeWidth'])
+            : PhotoMask::contain($disk->get($path), $el['w'], $el['h']);
     }
 
     /**
@@ -115,6 +135,7 @@ class LetterPdfService
             $letter->template->layout,
             $letter->template->design,
             $letter->user->signature_path,
+            $letter->user->photo_path,
         ], JSON_THROW_ON_ERROR)), 0, 16);
     }
 }

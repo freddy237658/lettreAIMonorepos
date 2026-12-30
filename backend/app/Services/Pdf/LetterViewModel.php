@@ -3,6 +3,8 @@
 namespace App\Services\Pdf;
 
 use App\Services\Templates\DesignSanitizer;
+use App\Services\Templates\FontCatalog;
+use App\Services\Templates\GlyphCatalog;
 
 /**
  * Transforme les données d'une lettre en variables prêtes pour la vue Blade.
@@ -26,6 +28,7 @@ final class LetterViewModel
      * @param  array  $style  réglages de l'utilisateur (letters.style)
      * @param  array  $design  identité visuelle du modèle (templates.design)
      * @param  \Closure|null  $assetUri  transforme un chemin d'image du design en « data URI » (fourni par le service)
+     * @param  \Closure|null  $photoUri  reçoit un élément « photo » ou « signature », renvoie l'image de l'utilisateur mise en forme (data URI) ou null
      */
     public static function make(
         string $title,
@@ -37,6 +40,7 @@ final class LetterViewModel
         string $formattedDate,
         ?string $signatureUri,
         ?\Closure $assetUri = null,
+        ?\Closure $photoUri = null,
     ): array {
         // Un modèle créé dans l'éditeur (éléments libres) utilise la mise en page « canvas » ;
         // les anciens modèles gardent leurs 4 mises en page fixes.
@@ -52,6 +56,12 @@ final class LetterViewModel
         $family = $style['fontFamily'] ?? $design['fontFamily'] ?? 'sans';
         // DejaVu est fourni avec DomPDF et couvre tous les accents français.
         $font = $family === 'serif' ? 'DejaVu Serif' : 'DejaVu Sans';
+        $fontKeys = [];
+        // Police du corps de la lettre choisie dans l'éditeur (catalogue) : prioritaire sur sans/serif.
+        if ($isCanvas && FontCatalog::has($design['bodyFont'] ?? null) && ! isset($style['fontFamily'])) {
+            $font = FontCatalog::cssFamily($design['bodyFont']);
+            $fontKeys[] = $design['bodyFont'];
+        }
 
         $primary = self::safeColor($design['primaryColor'] ?? null, self::DEFAULT_PRIMARY);
         $accent = self::safeColor($design['accentColor'] ?? null, self::DEFAULT_ACCENT);
@@ -110,13 +120,20 @@ final class LetterViewModel
         }
 
         if ($isCanvas) {
+            // Un élément « signature » placé librement remplace la signature en bas du texte.
+            foreach ($design['elements'] as $el) {
+                if ($el['type'] === 'signature' && ! $el['hidden']) {
+                    $signature = null;
+                    $signatureAt = null;
+                }
+            }
             $m = $design['page']['margin'];
             // @page ne peut pas avoir une marge haute différente sur la 1re page : on met une marge
             // courte pour toutes les pages et on ajoute un espaceur (headSpacer) sous l'en-tête de la page 1.
             $pageTop = min((float) $m['top'], self::CANVAS_NEXT_PAGE_TOP);
             $headSpacer = round((float) $m['top'] - $pageTop, 1);
             $pageMargin = sprintf('%smm %smm %smm %smm', $pageTop, $m['right'], $m['bottom'], $m['left']);
-            $canvas = self::buildCanvas($design, $pageTop, (float) $m['left'], $data, $contacts, $assetUri);
+            $canvas = self::buildCanvas($design, $pageTop, (float) $m['left'], $data, $contacts, $assetUri, $photoUri, $fontKeys);
         }
 
         return [
@@ -125,6 +142,7 @@ final class LetterViewModel
             'pageMargin' => $pageMargin,
             'headSpacer' => $headSpacer,
             'canvas' => $canvas,
+            'fontFaces' => FontCatalog::fontFaces($fontKeys),
             'font' => $font,
             'fontSize' => $fontSize,
             'lineHeight' => $lineHeight,
@@ -152,7 +170,7 @@ final class LetterViewModel
      * déjà construit (toutes les valeurs viennent du DesignSanitizer, donc bornées/validées) et
      * le texte découpé en lignes (échappé plus tard par Blade avec {{ }}).
      */
-    private static function buildCanvas(array $design, float $originTop, float $originLeft, array $data, array $contacts, ?\Closure $assetUri): array
+    private static function buildCanvas(array $design, float $originTop, float $originLeft, array $data, array $contacts, ?\Closure $assetUri, ?\Closure $photoUri, array &$fontKeys): array
     {
         $mm = fn (float $v): string => rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.').'mm';
         $f = fn (float $v): string => rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.');
@@ -170,6 +188,9 @@ final class LetterViewModel
 
         $elements = [];
         foreach ($design['elements'] as $el) {
+            if ($el['hidden']) {
+                continue;
+            }
             // Les coordonnées du design sont mesurées depuis le coin de la FEUILLE ; les éléments
             // positionnés par DomPDF se mesurent depuis la zone de texte : on retranche la marge.
             $css = sprintf(
@@ -215,11 +236,16 @@ final class LetterViewModel
                         $el['text']
                     );
                     $out['lines'] = explode("\n", str_replace(["\r\n", "\r"], "\n", $text));
-                    $family = match ($el['fontFamily']) {
-                        'serif' => "'DejaVu Serif'",
-                        'sans' => "'DejaVu Sans'",
-                        default => $design['fontFamily'] === 'serif' ? "'DejaVu Serif'" : "'DejaVu Sans'",
-                    };
+                    if (FontCatalog::has($el['fontFamily'])) {
+                        $fontKeys[] = $el['fontFamily'];
+                        $family = "'".FontCatalog::cssFamily($el['fontFamily'])."'";
+                    } else {
+                        $family = match ($el['fontFamily']) {
+                            'serif' => "'DejaVu Serif'",
+                            'sans' => "'DejaVu Sans'",
+                            default => $design['fontFamily'] === 'serif' ? "'DejaVu Serif'" : "'DejaVu Sans'",
+                        };
+                    }
                     $css .= sprintf(
                         ' font-family:%s; font-size:%spt; line-height:%s; color:%s; text-align:%s; font-weight:%s; font-style:%s;',
                         $family, $f($el['fontSize']), $f($el['lineHeight']), $el['color'], $el['align'],
@@ -228,8 +254,38 @@ final class LetterViewModel
                     if ($el['uppercase']) {
                         $css .= ' text-transform:uppercase;';
                     }
+                    if ($el['underline']) {
+                        $css .= ' text-decoration:underline;';
+                    }
                     if ($el['letterSpacing'] > 0) {
                         $css .= ' letter-spacing:'.$f($el['letterSpacing']).'pt;';
+                    }
+                    break;
+
+                case 'shape':
+                case 'icon':
+                    $out['type'] = 'image';
+                    $out['src'] = GlyphCatalog::svgDataUri($el['glyph'], $el['fill'], $el['flipX'], $el['flipY']);
+                    if ($out['src'] === null) {
+                        continue 2;
+                    }
+                    break;
+
+                case 'photo':
+                    // Pas de photo de profil : on n'affiche rien (le PDF ne montre jamais de faux visage).
+                    $out['type'] = 'image';
+                    $out['src'] = $photoUri ? $photoUri($el) : null;
+                    if ($out['src'] === null) {
+                        continue 2;
+                    }
+                    break;
+
+                case 'signature':
+                    $out['type'] = 'image';
+                    // Ajustée dans la boîte (sans déformation) par le service, qui connaît le fichier.
+                    $out['src'] = $photoUri ? $photoUri($el) : null;
+                    if ($out['src'] === null) {
+                        continue 2;
                     }
                     break;
 

@@ -17,7 +17,11 @@ namespace App\Services\Templates;
  *   fontFamily: 'sans' | 'serif',
  *   primaryColor: '#4f46e5', accentColor: '#7c3aed',
  *   page: { background: '#ffffff', margin: { top, right, bottom, left } },
- *   elements: [ { id, type: rect|ellipse|line|text|image, x, y, w, h, opacity, repeat: first|all, ... } ]
+ *   bodyFont: clé du catalogue (FontCatalog) pour le corps de la lettre, ou absent,
+ *   elements: [ { id, type: rect|ellipse|line|text|image|shape|icon|photo|signature, x, y, w, h, opacity,
+ *                 repeat: first|all, hidden, locked, ... } ]
+ *   shape/icon : { glyph (GlyphCatalog), fill, flipX, flipY } ; photo : { mask, radius, stroke, strokeWidth } ;
+ *   text.fontFamily : 'inherit' | 'sans' | 'serif' | clé du FontCatalog.
  * }
  * L'ordre du tableau `elements` est l'ordre d'empilement (le dernier est au-dessus).
  */
@@ -27,7 +31,8 @@ final class DesignSanitizer
     public const PAGE_H = 297.0;
     public const MAX_ELEMENTS = 60;
     public const MAX_IMAGES = 10;
-    public const TYPES = ['rect', 'ellipse', 'line', 'text', 'image'];
+    public const TYPES = ['rect', 'ellipse', 'line', 'text', 'image', 'shape', 'icon', 'photo', 'signature'];
+    public const PHOTO_MASKS = ['circle', 'rounded', 'square'];
     public const ASSET_DIR = 'template-assets';
 
     /** @return array<string, mixed> */
@@ -41,6 +46,10 @@ final class DesignSanitizer
             'primaryColor' => self::color($design['primaryColor'] ?? null, '#4f46e5'),
             'accentColor' => self::color($design['accentColor'] ?? null, '#7c3aed'),
         ];
+
+        if (FontCatalog::has($design['bodyFont'] ?? null)) {
+            $out['bodyFont'] = $design['bodyFont'];
+        }
 
         // Anciens modèles (avant l'éditeur) : on garde leurs réglages simples tels quels.
         foreach (['headerStyle', 'logoPosition'] as $legacy) {
@@ -95,6 +104,9 @@ final class DesignSanitizer
                 // 'first' = seulement sur la 1re page (en-tête) ; 'all' = répété sur toutes les pages.
                 'repeat' => ($raw['repeat'] ?? 'first') === 'all' ? 'all' : 'first',
                 'name' => mb_substr(strip_tags((string) ($raw['name'] ?? '')), 0, 60),
+                // hidden : calque masqué (ni à l'écran ni dans le PDF) ; locked : verrouillé dans l'éditeur seulement.
+                'hidden' => (bool) ($raw['hidden'] ?? false),
+                'locked' => (bool) ($raw['locked'] ?? false),
             ];
 
             switch ($type) {
@@ -121,7 +133,33 @@ final class DesignSanitizer
                     $el['lineHeight'] = self::num($raw['lineHeight'] ?? 1.3, 0.9, 2.5, 1.3, 2);
                     $el['align'] = in_array($raw['align'] ?? null, ['left', 'center', 'right'], true) ? $raw['align'] : 'left';
                     $el['color'] = self::color($raw['color'] ?? null, '#1f2937');
-                    $el['fontFamily'] = in_array($raw['fontFamily'] ?? null, ['serif', 'sans'], true) ? $raw['fontFamily'] : 'inherit';
+                    $el['underline'] = (bool) ($raw['underline'] ?? false);
+                    $ff = $raw['fontFamily'] ?? null;
+                    $el['fontFamily'] = (in_array($ff, ['serif', 'sans'], true) || FontCatalog::has($ff)) ? $ff : 'inherit';
+                    break;
+
+                case 'shape':
+                case 'icon':
+                    $glyph = GlyphCatalog::get((string) ($raw['glyph'] ?? ''));
+                    if ($glyph === null || $glyph['kind'] !== $type) {
+                        continue 2;
+                    }
+                    $el['glyph'] = $raw['glyph'];
+                    $el['fill'] = self::color($raw['fill'] ?? null, '#4f46e5');
+                    $el['flipX'] = (bool) ($raw['flipX'] ?? false);
+                    $el['flipY'] = (bool) ($raw['flipY'] ?? false);
+                    break;
+
+                case 'photo':
+                    // La photo est celle du profil de l'utilisateur de la lettre : le design ne contient aucun fichier.
+                    $el['mask'] = in_array($raw['mask'] ?? null, self::PHOTO_MASKS, true) ? $raw['mask'] : 'circle';
+                    $el['radius'] = self::num($raw['radius'] ?? 6, 0, 100, 6, 2);
+                    $el['stroke'] = self::colorOrNone($raw['stroke'] ?? null, 'none');
+                    $el['strokeWidth'] = self::num($raw['strokeWidth'] ?? 0, 0, 10, 0, 2);
+                    break;
+
+                case 'signature':
+                    // Signature enregistrée dans le profil de l'utilisateur, ajustée dans la boîte sans déformation.
                     break;
 
                 case 'image':
