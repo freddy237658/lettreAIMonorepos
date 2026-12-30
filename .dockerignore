@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/dist
+backend/vendor
+backend/.env
+backend/.env.*
+backend/storage/logs/*
+backend/storage/framework/*
+backend/storage/fonts/*
+backups

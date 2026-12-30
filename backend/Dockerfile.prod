@@ -1,0 +1,35 @@
+# Image de PRODUCTION de l'API Laravel (PHP-FPM). Le Dockerfile habituel reste réservé au développement.
+# Construction en 2 étapes : on installe les dépendances PHP (sans outils de test), puis on copie
+# le résultat dans une image légère.
+
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+# --no-scripts : le code de l'application n'est pas encore là ; les scripts sont lancés plus bas.
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --ignore-platform-reqs
+
+FROM php:8.3-fpm-bookworm
+WORKDIR /var/www/html
+
+# gd avec JPEG + FreeType : indispensable aux PDF (photos JPEG, signature, découpe de la photo de profil).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev libonig-dev libxml2-dev unzip default-mysql-client \
+    && docker-php-ext-configure gd --with-jpeg --with-freetype \
+    && docker-php-ext-install -j"$(nproc)" pdo_mysql zip gd mbstring xml bcmath opcache pcntl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY deploy-php.ini /usr/local/etc/php/conf.d/zz-lettreai.ini
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY --from=vendor /app/vendor ./vendor
+COPY . .
+RUN composer dump-autoload --optimize --classmap-authoritative --no-dev --no-interaction \
+    && php artisan package:discover --ansi \
+    && mkdir -p storage/framework/{cache,sessions,views} storage/logs storage/fonts storage/app/public bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache
+
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+EXPOSE 9000
+ENTRYPOINT ["docker-entrypoint.sh"]
+CMD ["php-fpm"]

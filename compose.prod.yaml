@@ -1,0 +1,83 @@
+# Production (VPS) : docker compose -f compose.prod.yaml --env-file deploy/.env up -d --build
+# Schéma :  Internet → Caddy (HTTPS 443) → web (Nginx : frontend + /api) → app (PHP-FPM) → mysql
+# Seuls les ports 80 et 443 sont exposés ; MySQL n'est joignable que par les autres conteneurs.
+name: lettreai
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN manquant dans deploy/.env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data          # certificats : à conserver
+      - caddy-config:/config
+    depends_on: [web]
+    networks: [lettreai]
+
+  web:
+    build: { context: ., dockerfile: deploy/web.Dockerfile }
+    restart: unless-stopped
+    volumes:
+      - storage:/var/www/storage:ro   # lecture seule : Nginx ne sert que storage/app/public (images envoyées)
+    depends_on: [app]
+    networks: [lettreai]
+
+  app:
+    build: { context: ./backend, dockerfile: Dockerfile.prod }
+    restart: unless-stopped
+    env_file: [./deploy/backend.env]
+    environment:
+      RUN_MIGRATIONS: "1"
+      DB_HOST: mysql
+    volumes:
+      - storage:/var/www/html/storage
+    depends_on:
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "php-fpm -t >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks: [lettreai]
+
+  # Tâches planifiées : expiration des abonnements (toutes les heures), recharge mensuelle des crédits.
+  scheduler:
+    build: { context: ./backend, dockerfile: Dockerfile.prod }
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    env_file: [./deploy/backend.env]
+    environment:
+      DB_HOST: mysql
+    volumes:
+      - storage:/var/www/html/storage
+    depends_on: [app]
+    networks: [lettreai]
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: lettreai
+      MYSQL_USER: lettreai
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant dans deploy/.env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD manquant dans deploy/.env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [lettreai]
+
+networks:
+  lettreai:
+
+volumes:
+  mysql-data:
+  storage:
+  caddy-data:
+  caddy-config:
