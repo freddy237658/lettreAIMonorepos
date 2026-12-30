@@ -19,7 +19,7 @@ return [
     'chains' => [
         'default' => array_values(array_filter(array_map(
             'trim',
-            explode(',', (string) env('AI_PROVIDER_ORDER', 'groq,gemini,openrouter,mistral,ollama'))
+            explode(',', (string) env('AI_PROVIDER_ORDER', 'groq,gemini,mistral,openrouter,ollama'))
         ))),
     ],
 
@@ -60,7 +60,9 @@ return [
             'driver' => 'gemini', // format d'API différent => classe dédiée
             'base_url' => 'https://generativelanguage.googleapis.com/v1beta',
             'api_key' => env('GEMINI_API_KEY'),
-            'model' => env('GEMINI_MODEL', 'gemini-3.5-flash'),
+            // Flash-Lite : le plus gros quota gratuit (≈ 500 requêtes/jour). Les modèles « Flash » classiques
+            // (3.6, 3.8) n'ont qu'environ 20 requêtes/jour en gratuit.
+            'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
             'daily_limit' => (int) env('GEMINI_DAILY_LIMIT', 500),
         ],
 
@@ -70,7 +72,7 @@ return [
             'base_url' => 'https://openrouter.ai/api/v1',
             'api_key' => env('OPENROUTER_API_KEY'),
             'model' => env('OPENROUTER_MODEL', 'meta-llama/llama-3.3-70b-instruct:free'),
-            'daily_limit' => (int) env('OPENROUTER_DAILY_LIMIT', 200),
+            'daily_limit' => (int) env('OPENROUTER_DAILY_LIMIT', 50),
         ],
 
         'mistral' => [

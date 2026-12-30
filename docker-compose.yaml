@@ -36,7 +36,7 @@ x-laravel-env: &laravel-env
   ADMIN_FIRST_NAME: ${ADMIN_FIRST_NAME:-Admin}
   ADMIN_NAME: ${ADMIN_NAME:-LettreAI}
   MAIL_FROM_NAME: LettreAI
-  AI_PROVIDER_ORDER: ${AI_PROVIDER_ORDER:-groq,gemini,openrouter,mistral}
+  AI_PROVIDER_ORDER: ${AI_PROVIDER_ORDER:-groq,gemini,mistral,openrouter}
   GROQ_API_KEY: ${GROQ_API_KEY:-}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
