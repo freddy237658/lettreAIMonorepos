@@ -4,7 +4,7 @@ import { LANGUAGES } from '@/data/languages'
 import { Flag } from './Flag'
 
 export function LanguageSelector() {
-  const { language, setLanguage } = useLanguage()
+  const { language, setLanguage, m, f } = useLanguage()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -33,7 +33,7 @@ export function LanguageSelector() {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Langue : ${language.label}`}
+        aria-label={f(m.language.current, { label: language.label })}
         className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
       >
         <span>{language.label}</span>
@@ -44,7 +44,7 @@ export function LanguageSelector() {
       {open && (
         <ul
           role="listbox"
-          aria-label="Choisir une langue"
+          aria-label={m.language.choose}
           className="absolute right-0 z-50 mt-2 w-48 overflow-hidden rounded-xl border border-slate-100 bg-white p-1 shadow-lg shadow-slate-200/60"
         >
           {LANGUAGES.map((item) => {

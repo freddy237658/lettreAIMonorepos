@@ -115,7 +115,7 @@ function buildUrl(path: string, query?: RequestOptions['query']) {
 }
 
 export async function request<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers }
+  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': document.documentElement.lang || 'fr', ...opts.headers }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { PaperStyle, Template, Tone } from '@/types'
 import { useAuth } from '@/context/AuthContext'
+import { useLanguage } from '@/context/LanguageContext'
 import { useLetters, DEFAULT_STYLE } from '@/context/LetterContext'
 import { useCatalog } from '@/context/CatalogContext'
 import { generateLetter, transformText, type TransformTask } from '@/services/ai'
@@ -12,16 +13,7 @@ import { Steps } from '@/components/ui/Steps'
 import { Button } from '@/components/ui/Button'
 import { Spinner, Badge } from '@/components/ui/Primitives'
 
-const TONES: { id: Tone; label: string }[] = [
-  { id: 'professionnel', label: 'Professionnel' },
-  { id: 'formel', label: 'Formel' },
-  { id: 'cordial', label: 'Cordial' },
-  { id: 'administratif', label: 'Administratif' },
-  { id: 'academique', label: 'Académique' },
-  { id: 'simple', label: 'Simple' },
-]
-
-const AI_STEPS = ['Analyse de vos informations', "Rédaction par l'IA", 'Mise en forme professionnelle']
+const TONES: Tone[] = ['professionnel', 'formel', 'cordial', 'administratif', 'academique', 'simple']
 
 export default function CreateLetter() {
   const { templateId } = useParams()
@@ -29,13 +21,17 @@ export default function CreateLetter() {
   const { user, hasPremium, isAdmin, refresh } = useAuth()
   const { createLetter, updateLetter } = useLetters()
   const { loadTemplate } = useCatalog()
+  const { m, f, language } = useLanguage()
+  const t = m.letterCreation.create
+  const tones = m.lettersPages.tones
+  const lang = language.code === 'en' ? 'en' : 'fr'
 
   // undefined = chargement, null = introuvable. Le détail (avec les champs du formulaire) vient de l'API.
   const [template, setTemplate] = useState<Template | null | undefined>(undefined)
   useEffect(() => {
     if (!templateId) return
     let cancelled = false
-    loadTemplate(templateId).then((t) => !cancelled && setTemplate(t))
+    loadTemplate(templateId).then((tpl) => !cancelled && setTemplate(tpl))
     return () => {
       cancelled = true
     }
@@ -64,15 +60,15 @@ export default function CreateLetter() {
   const progress = useMemo(() => (step === 'form' ? 1 : step === 'generating' ? 2 : 3), [step])
 
   if (template === undefined) {
-    return <div className="mx-auto max-w-lg py-16 text-center text-sm text-slate-400">Chargement du modèle…</div>
+    return <div className="mx-auto max-w-lg py-16 text-center text-sm text-slate-400">{t.loadingTemplate}</div>
   }
 
   if (!template) {
     return (
       <div className="mx-auto max-w-lg py-16 text-center text-sm text-slate-500">
-        Modèle introuvable.{' '}
+        {t.notFound}{' '}
         <Link to="/modeles" className="font-semibold text-indigo-600 hover:underline">
-          Retour aux modèles
+          {t.backToTemplates}
         </Link>
       </div>
     )
@@ -81,7 +77,7 @@ export default function CreateLetter() {
   function validate() {
     const next: Record<string, string> = {}
     for (const field of template!.fields) {
-      if (field.required && !data[field.name]?.trim()) next[field.name] = 'Ce champ est requis.'
+      if (field.required && !data[field.name]?.trim()) next[field.name] = t.required
     }
     setErrors(next)
     return Object.keys(next).length === 0
@@ -96,7 +92,7 @@ export default function CreateLetter() {
     if (e instanceof ApiError && e.isValidation) {
       // Erreurs par champ : le serveur renvoie des clés du type « data.poste »
       const fieldErrors: Record<string, string> = {}
-      for (const [key, msgs] of Object.entries(e.errors)) fieldErrors[key.replace(/^data\./, '')] = msgs[0]
+      for (const [key, errs] of Object.entries(e.errors)) fieldErrors[key.replace(/^data\./, '')] = errs[0]
       setErrors((prev) => ({ ...prev, ...fieldErrors }))
     }
     setApiError(errorMessage(e))
@@ -114,13 +110,13 @@ export default function CreateLetter() {
 
     try {
       // 1) le serveur appelle l'IA et débite les crédits ; 2) on enregistre la lettre.
-      const ai = await generateLetter(template!.id, data, tone)
+      const ai = await generateLetter(template!.id, data, tone, lang)
       setContent(ai.content)
       try {
         const letter = await createLetter({ templateId: template!.id, title: template!.name, data, tone, content: ai.content, style })
         setSavedLetterId(letter.id)
       } catch (e) {
-        setApiError(`La lettre est générée mais n'a pas pu être enregistrée : ${errorMessage(e)}`)
+        setApiError(f(t.saveFailed, { error: errorMessage(e) }))
       }
       await refresh() // met à jour le solde de crédits affiché
       setStep('result')
@@ -148,7 +144,7 @@ export default function CreateLetter() {
     setBusy(action)
     try {
       const { task, tone: forcedTone } = TASKS[action]
-      const res = await transformText(task, content, forcedTone ?? tone, savedLetterId ?? undefined)
+      const res = await transformText(task, content, forcedTone ?? tone, lang, savedLetterId ?? undefined)
       setContent(res.content)
       await refresh()
     } catch (e) {
@@ -175,21 +171,21 @@ export default function CreateLetter() {
   }
 
   async function handleSave() {
-    await saveThen('save', async () => setInfo('Lettre enregistrée.'))
+    await saveThen('save', async () => setInfo(t.saved))
   }
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
       <Link to={`/modeles/${template.id}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-indigo-600">
-        <i className="bi bi-arrow-left" aria-hidden /> Retour au modèle
+        <i className="bi bi-arrow-left" aria-hidden /> {t.backToTemplate}
       </Link>
 
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900">{template.name}</h1>
-          <p className="text-sm text-slate-500">Complétez le formulaire, choisissez un ton, laissez l'IA rédiger.</p>
+          <p className="text-sm text-slate-500">{t.subtitle}</p>
         </div>
-        <Steps steps={['Informations', 'Rédaction', 'Résultat']} current={progress} />
+        <Steps steps={t.steps} current={progress} />
       </div>
 
       {/* STEP 1 — FORM */}
@@ -208,18 +204,18 @@ export default function CreateLetter() {
           </div>
 
           <div className="mt-7">
-            <p className="mb-2 text-sm font-medium text-slate-700">Ton de la lettre</p>
+            <p className="mb-2 text-sm font-medium text-slate-700">{t.toneLabel}</p>
             <div className="flex flex-wrap gap-2">
-              {TONES.map((t) => (
+              {TONES.map((id) => (
                 <button
-                  key={t.id}
+                  key={id}
                   type="button"
-                  onClick={() => setTone(t.id)}
+                  onClick={() => setTone(id)}
                   className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                    tone === t.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-600 hover:border-indigo-300'
+                    tone === id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-600 hover:border-indigo-300'
                   }`}
                 >
-                  {t.label}
+                  {tones[id]}
                 </button>
               ))}
             </div>
@@ -227,9 +223,9 @@ export default function CreateLetter() {
 
           {creditError && (
             <p className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700">
-              Vous n'avez plus assez de crédits IA.{' '}
+              {t.noCredits}{' '}
               <Link to="/tarifs" className="underline">
-                Passez à Premium ou achetez un pack de crédits
+                {t.upgrade}
               </Link>
               .
             </p>
@@ -238,10 +234,10 @@ export default function CreateLetter() {
 
           <div className="mt-7 flex items-center justify-between">
             <p className="text-xs text-slate-400">
-              {!hasPremium ? "Cette génération consommera 1 crédit." : isAdmin ? 'Administrateur : générations illimitées.' : 'Générations illimitées avec votre plan.'}
+              {!hasPremium ? t.costOne : isAdmin ? t.adminUnlimited : t.planUnlimited}
             </p>
             <Button size="lg" onClick={handleGenerate} icon={<i className="bi bi-stars" />}>
-              Générer avec l'IA
+              {t.generate}
             </Button>
           </div>
         </div>
@@ -253,16 +249,16 @@ export default function CreateLetter() {
           <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10">
             <i className="bi bi-robot text-3xl text-indigo-300" aria-hidden />
           </span>
-          <h2 className="mt-5 text-lg font-bold">Votre lettre est en cours de création…</h2>
+          <h2 className="mt-5 text-lg font-bold">{t.generating}</h2>
           <p className="mt-1 max-w-sm text-sm text-slate-400">
-            Notre IA analyse vos informations et rédige une lettre professionnelle et personnalisée.
+            {t.generatingText}
           </p>
           <div className="mt-6 h-1.5 w-64 overflow-hidden rounded-full bg-white/10">
             <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-indigo-500 to-violet-500" />
           </div>
           <ul className="mt-6 space-y-2 text-left text-sm">
-            {AI_STEPS.map((label, i) => (
-              <li key={label} className="flex items-center gap-2">
+            {t.aiSteps.map((label, i) => (
+              <li key={i} className="flex items-center gap-2">
                 {i < aiStepIndex ? (
                   <i className="bi bi-check-circle-fill text-emerald-400" aria-hidden />
                 ) : i === aiStepIndex ? (
@@ -283,7 +279,7 @@ export default function CreateLetter() {
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <Badge tone="emerald">
-                <i className="bi bi-check-circle-fill" aria-hidden /> Votre lettre est prête
+                <i className="bi bi-check-circle-fill" aria-hidden /> {t.ready}
               </Badge>
               <div className="flex flex-wrap gap-2 print:hidden">
                 {(['corriger', 'reformuler', 'professionnaliser', 'raccourcir', 'developper'] as const).map((action) => (
@@ -294,7 +290,7 @@ export default function CreateLetter() {
                     onClick={() => handleRewrite(action)}
                     className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium capitalize text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
                   >
-                    {busy === action ? '…' : action}
+                    {busy === action ? '…' : t.actions[action]}
                   </button>
                 ))}
               </div>
@@ -302,9 +298,9 @@ export default function CreateLetter() {
 
             {creditError && (
               <p className="mb-3 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700 print:hidden">
-                Crédits insuffisants pour cette action.{' '}
+                {t.creditsShort}{' '}
                 <Link to="/tarifs" className="underline">
-                  Voir les offres
+                  {t.seePlans}
                 </Link>
               </p>
             )}
@@ -335,7 +331,7 @@ export default function CreateLetter() {
                 disabled={!savedLetterId || !!busy}
                 onClick={() => saveThen('pdf', (id) => downloadLetterPdf(id, template.name))}
               >
-                {busy === 'pdf' ? 'Génération du PDF…' : 'Télécharger le PDF'}
+                {busy === 'pdf' ? t.pdfGenerating : t.downloadPdf}
               </Button>
               <Button
                 variant="outline"
@@ -343,10 +339,10 @@ export default function CreateLetter() {
                 disabled={!savedLetterId || !!busy}
                 onClick={() => saveThen('preview', (id) => previewLetterPdf(id))}
               >
-                Aperçu PDF
+                {t.previewPdf}
               </Button>
               <Button variant="outline" icon={<i className="bi bi-save-fill" />} disabled={!savedLetterId || !!busy} onClick={handleSave}>
-                Enregistrer
+                {t.save}
               </Button>
               {savedLetterId && (
                 <Button
@@ -354,7 +350,7 @@ export default function CreateLetter() {
                   icon={<i className="bi bi-clock-history" />}
                   onClick={() => navigate('/app/mes-lettres')}
                 >
-                  Voir mes lettres
+                  {t.myLetters}
                 </Button>
               )}
               <Button
@@ -364,35 +360,35 @@ export default function CreateLetter() {
                   setStep('form')
                 }}
               >
-                Modifier les informations
+                {t.editInfo}
               </Button>
             </div>
           </div>
 
           {/* Style panel */}
           <div className="h-fit rounded-2xl border border-slate-100 bg-white p-5 print:hidden">
-            <h3 className="text-sm font-semibold text-slate-900">Mise en forme</h3>
+            <h3 className="text-sm font-semibold text-slate-900">{t.formatting}</h3>
 
             <div className="mt-4">
-              <p className="mb-1.5 text-xs font-medium text-slate-500">Police</p>
+              <p className="mb-1.5 text-xs font-medium text-slate-500">{t.font}</p>
               <div className="flex gap-2">
-                {(['sans', 'serif'] as const).map((f) => (
+                {(['sans', 'serif'] as const).map((font) => (
                   <button
-                    key={f}
+                    key={font}
                     type="button"
-                    onClick={() => setStyle((s) => ({ ...s, fontFamily: f }))}
+                    onClick={() => setStyle((s) => ({ ...s, fontFamily: font }))}
                     className={`flex-1 rounded-lg border py-1.5 text-xs font-medium capitalize transition ${
-                      style.fontFamily === f ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600'
+                      style.fontFamily === font ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600'
                     }`}
                   >
-                    {f === 'sans' ? 'Sans-serif' : 'Serif'}
+                    {font === 'sans' ? t.sans : t.serif}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="mt-4">
-              <p className="mb-1.5 text-xs font-medium text-slate-500">Taille du texte — {style.fontSize}px</p>
+              <p className="mb-1.5 text-xs font-medium text-slate-500">{f(t.fontSize, { n: style.fontSize })}</p>
               <input
                 type="range"
                 min={12}
@@ -404,7 +400,7 @@ export default function CreateLetter() {
             </div>
 
             <div className="mt-4">
-              <p className="mb-1.5 text-xs font-medium text-slate-500">Interligne — {style.lineHeight.toFixed(1)}</p>
+              <p className="mb-1.5 text-xs font-medium text-slate-500">{f(t.lineHeight, { n: style.lineHeight.toFixed(1) })}</p>
               <input
                 type="range"
                 min={1.2}
@@ -417,25 +413,25 @@ export default function CreateLetter() {
             </div>
 
             <div className="mt-4">
-              <p className="mb-1.5 text-xs font-medium text-slate-500">Marges</p>
+              <p className="mb-1.5 text-xs font-medium text-slate-500">{t.margins}</p>
               <div className="flex gap-2">
-                {(['narrow', 'normal', 'wide'] as const).map((m) => (
+                {(['narrow', 'normal', 'wide'] as const).map((mg) => (
                   <button
-                    key={m}
+                    key={mg}
                     type="button"
-                    onClick={() => setStyle((s) => ({ ...s, margin: m }))}
+                    onClick={() => setStyle((s) => ({ ...s, margin: mg }))}
                     className={`flex-1 rounded-lg border py-1.5 text-xs font-medium capitalize transition ${
-                      style.margin === m ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600'
+                      style.margin === mg ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600'
                     }`}
                   >
-                    {m === 'narrow' ? 'Étroit' : m === 'normal' ? 'Normal' : 'Large'}
+                    {t[mg]}
                   </button>
                 ))}
               </div>
             </div>
 
             <label className="mt-4 flex items-center justify-between text-xs font-medium text-slate-500">
-              Signature
+              {t.signature}
               <input
                 type="checkbox"
                 checked={style.signature}

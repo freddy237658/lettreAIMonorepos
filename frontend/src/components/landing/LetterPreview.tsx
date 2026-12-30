@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ShowcaseVariant } from '@/data/showcase'
+import { useMessages } from '@/context/LanguageContext'
 
 type PreviewKind = 'standard' | 'official' | 'personal' | 'studies' | 'premium'
 
@@ -12,99 +13,85 @@ interface PreviewConfig {
 }
 
 const PREVIEWS: Record<ShowcaseVariant, PreviewConfig> = {
-  motivation: { kind: 'standard', accent: 'bg-blue-500', icon: 'bi-briefcase-fill', subject: 'Candidature' },
+  motivation: { kind: 'standard', accent: 'bg-blue-500', icon: 'bi-briefcase-fill', },
   candidature: {
     kind: 'standard',
     accent: 'bg-cyan-500',
     icon: 'bi-person-badge-fill',
-    subject: 'Candidature spontanée',
   },
-  relance: { kind: 'standard', accent: 'bg-amber-500', icon: 'bi-arrow-repeat', subject: 'Relance après entretien' },
+  relance: { kind: 'standard', accent: 'bg-amber-500', icon: 'bi-arrow-repeat', },
   recommandation: {
     kind: 'standard',
     accent: 'bg-fuchsia-500',
     icon: 'bi-star-fill',
-    subject: 'Demande de recommandation',
   },
-  administratif: { kind: 'official', accent: 'bg-emerald-500', icon: 'bi-buildings-fill', subject: 'Demande officielle' },
-  recours: { kind: 'official', accent: 'bg-amber-500', icon: 'bi-megaphone-fill', subject: 'Réclamation · Recours' },
+  administratif: { kind: 'official', accent: 'bg-emerald-500', icon: 'bi-buildings-fill', },
+  recours: { kind: 'official', accent: 'bg-amber-500', icon: 'bi-megaphone-fill', },
   attestation: {
     kind: 'official',
     accent: 'bg-teal-500',
     icon: 'bi-file-earmark-check-fill',
-    subject: "Demande d'attestation",
   },
   resiliation: {
     kind: 'official',
     accent: 'bg-rose-500',
     icon: 'bi-file-earmark-x-fill',
-    subject: 'Résiliation de contrat',
   },
-  etudes: { kind: 'studies', accent: 'bg-violet-500', icon: 'bi-mortarboard-fill', subject: 'Demande de stage' },
-  inscription: { kind: 'studies', accent: 'bg-fuchsia-500', icon: 'bi-journal-text', subject: "Demande d'inscription" },
-  bourse: { kind: 'studies', accent: 'bg-indigo-500', icon: 'bi-cash-stack', subject: 'Demande de bourse' },
+  etudes: { kind: 'studies', accent: 'bg-violet-500', icon: 'bi-mortarboard-fill', },
+  inscription: { kind: 'studies', accent: 'bg-fuchsia-500', icon: 'bi-journal-text', },
+  bourse: { kind: 'studies', accent: 'bg-indigo-500', icon: 'bi-cash-stack', },
   convention: {
     kind: 'studies',
     accent: 'bg-blue-500',
     icon: 'bi-file-earmark-text-fill',
-    subject: 'Convention de stage',
   },
-  personnel: { kind: 'personal', accent: 'bg-rose-500', icon: 'bi-heart-fill', quote: 'Merci pour ce moment précieux…' },
+  personnel: { kind: 'personal', accent: 'bg-rose-500', icon: 'bi-heart-fill', },
   remerciements: {
     kind: 'personal',
     accent: 'bg-pink-500',
     icon: 'bi-envelope-heart-fill',
-    quote: 'Un grand merci pour votre gentillesse…',
   },
   excuses: {
     kind: 'personal',
     accent: 'bg-amber-500',
     icon: 'bi-chat-square-heart-fill',
-    quote: 'Je tenais à vous présenter mes excuses…',
   },
   invitation: {
     kind: 'personal',
     accent: 'bg-violet-500',
     icon: 'bi-calendar-heart-fill',
-    quote: "J'ai le plaisir de vous convier…",
   },
   professionnel: {
     kind: 'standard',
     accent: 'bg-indigo-500',
     icon: 'bi-diagram-3-fill',
-    subject: 'Proposition de partenariat',
   },
-  commercial: { kind: 'standard', accent: 'bg-sky-500', icon: 'bi-graph-up-arrow', subject: 'Offre commerciale' },
-  recouvrement: { kind: 'official', accent: 'bg-rose-500', icon: 'bi-cash-coin', subject: 'Relance de facture' },
+  commercial: { kind: 'standard', accent: 'bg-sky-500', icon: 'bi-graph-up-arrow', },
+  recouvrement: { kind: 'official', accent: 'bg-rose-500', icon: 'bi-cash-coin', },
   collaboration: {
     kind: 'standard',
     accent: 'bg-teal-500',
     icon: 'bi-people-fill',
-    subject: 'Demande de collaboration',
   },
   'premium-motivation': {
     kind: 'premium',
     accent: 'from-indigo-600 to-violet-600',
     icon: 'bi-crown-fill',
-    subject: 'Modèle premium de motivation',
   },
   'premium-professionnel': {
     kind: 'premium',
     accent: 'from-violet-600 to-fuchsia-600',
     icon: 'bi-crown-fill',
-    subject: 'Premium professionnel',
   },
   'premium-illimite': {
     kind: 'premium',
     accent: 'from-fuchsia-600 to-rose-500',
     icon: 'bi-infinity',
-    subject: 'Accès illimité',
   },
   'premium-signature': {
     kind: 'premium',
     accent: 'from-amber-500 to-orange-500',
     icon: 'bi-pen-fill',
-    subject: 'Signature & envoi',
   },
 }
 
@@ -138,7 +125,8 @@ function HeaderChip({ config }: { config: PreviewConfig }) {
   )
 }
 
-function ObjectLine({ subject, label = 'Objet' }: { subject: string; label?: string }) {
+function ObjectLine({ subject }: { subject: string }) {
+  const label = useMessages().showcase.subjectLabel
   return (
     <div className="mt-2 flex items-center gap-1.5">
       <span className="h-1.5 w-6 shrink-0 rounded-full bg-slate-400/80" />
@@ -180,7 +168,7 @@ function StandardLetter({ config }: { config: PreviewConfig }) {
             <Line w="40%" />
           </div>
         </div>
-        <ObjectLine subject={config.subject ?? 'Courrier'} />
+        <ObjectLine subject={config.subject ?? ''} />
         <p className="mt-2 text-[7px] italic text-slate-500">Madame, Monsieur,</p>
         <div className="mt-2 space-y-1.5">
           <Line w="92%" />
@@ -212,7 +200,7 @@ function OfficialLetter({ config }: { config: PreviewConfig }) {
           <Line w="60%" dark />
           <Line w="45%" />
         </div>
-        <ObjectLine subject={config.subject ?? 'Demande officielle'} />
+        <ObjectLine subject={config.subject ?? ''} />
         <div className="mt-2 space-y-1.5">
           <Line w="92%" />
           <Line w="85%" />
@@ -235,7 +223,7 @@ function PersonalLetter({ config }: { config: PreviewConfig }) {
         <i className={`bi ${config.icon} text-sm text-rose-400`} aria-hidden />
       </div>
       <Sheet>
-        <p className="text-[7px] italic text-slate-500">« {config.quote ?? 'Avec toute mon affection…'} »</p>
+        <p className="text-[7px] italic text-slate-500">« {config.quote ?? ''} »</p>
         <div className="mt-2 space-y-1.5">
           <Line w="100%" />
           <Line w="90%" />
@@ -276,7 +264,7 @@ function StudiesLetters({ config }: { config: PreviewConfig }) {
           </div>
           <RegistryBar />
         </div>
-        <ObjectLine subject={config.subject ?? 'Demande'} />
+        <ObjectLine subject={config.subject ?? ''} />
         <div className="mt-2 space-y-1.5">
           <Line w="95%" />
           <Line w="88%" />
@@ -327,14 +315,17 @@ function PremiumStack({ config }: { config: PreviewConfig }) {
           <Line w="90%" />
           <Line w="70%" />
         </div>
-        <ObjectLine subject={config.subject ?? 'Premium'} />
+        <ObjectLine subject={config.subject ?? ''} />
       </Sheet>
     </div>
   )
 }
 
 export function LetterPreview({ variant }: { variant: ShowcaseVariant }) {
-  const config = PREVIEWS[variant]
+  const text = useMessages().showcase.previews[variant]
+  const base = PREVIEWS[variant]
+  // Le texte affiché (objet ou citation) vient du dictionnaire de la langue active.
+  const config: PreviewConfig = base.kind === 'personal' ? { ...base, quote: text } : { ...base, subject: text }
 
   switch (config.kind) {
     case 'official':

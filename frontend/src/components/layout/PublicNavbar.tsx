@@ -3,17 +3,20 @@ import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { LinkButton } from '@/components/ui/Button'
 import { LanguageSelector } from '@/components/ui/LanguageSelector'
+import { useMessages } from '@/context/LanguageContext'
 
-const links = [
-  { to: '/', label: 'Accueil' },
-  { to: '/modeles', label: 'Modèles' },
-  { to: '/categories', label: 'Catégories' },
-  { to: '/tarifs', label: 'Tarifs' },
-  { to: '/faq', label: 'FAQ' },
-]
+const LINKS = [
+  { to: '/', key: 'home' },
+  { to: '/modeles', key: 'templates' },
+  { to: '/categories', key: 'categories' },
+  { to: '/tarifs', key: 'pricing' },
+  { to: '/faq', key: 'faq' },
+] as const
 
 export function PublicNavbar() {
   const { isAuthenticated } = useAuth()
+  const m = useMessages()
+  const links = LINKS.map((l) => ({ to: l.to, label: m.nav[l.key] }))
   const [open, setOpen] = useState(false)
 
   return (
@@ -28,7 +31,7 @@ export function PublicNavbar() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 md:flex" aria-label={m.nav.mainNav}>
           {links.map((l) => (
             <NavLink
               key={l.to}
@@ -48,15 +51,15 @@ export function PublicNavbar() {
         <div className="hidden items-center gap-2 md:flex">
           {isAuthenticated ? (
             <LinkButton to="/app/tableau-de-bord" variant="primary" size="md">
-              Tableau de bord
+              {m.nav.dashboard}
             </LinkButton>
           ) : (
             <>
               <LinkButton to="/connexion" variant="ghost" size="md">
-                Connexion
+                {m.nav.login}
               </LinkButton>
               <LinkButton to="/inscription" variant="primary" size="md" icon={<i className="bi bi-person-plus-fill" />}>
-                S'inscrire
+                {m.nav.signUp}
               </LinkButton>
             </>
           )}
@@ -67,7 +70,7 @@ export function PublicNavbar() {
           type="button"
           onClick={() => setOpen((v) => !v)}
           className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 md:hidden"
-          aria-label="Ouvrir le menu"
+          aria-label={open ? m.nav.closeMenu : m.nav.openMenu}
           aria-expanded={open}
         >
           <i className={`bi ${open ? 'bi-x-lg' : 'bi-list'} text-xl`} aria-hidden />
@@ -93,15 +96,15 @@ export function PublicNavbar() {
             <LanguageSelector />
             {isAuthenticated ? (
               <LinkButton to="/app/tableau-de-bord" variant="primary">
-                Tableau de bord
+                {m.nav.dashboard}
               </LinkButton>
             ) : (
               <>
                 <LinkButton to="/connexion" variant="outline">
-                  Connexion
+                  {m.nav.login}
                 </LinkButton>
                 <LinkButton to="/inscription" variant="primary">
-                  S'inscrire
+                  {m.nav.signUp}
                 </LinkButton>
               </>
             )}

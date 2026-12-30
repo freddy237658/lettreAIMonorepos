@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
+import { useLanguage } from '@/context/LanguageContext'
 import { Button } from '@/components/ui/Button'
 import { AuthArt } from '@/components/illustrations/Illustrations'
 import { ApiError, errorMessage } from '@/services/api'
 
 export default function Register() {
   const { register } = useAuth()
+  const { m } = useLanguage()
+  const t = m.auth
   const navigate = useNavigate()
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '' })
   const [loading, setLoading] = useState(false)
@@ -19,11 +22,11 @@ export default function Register() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (!form.firstName || !form.email || !form.password) {
-      setError('Merci de remplir les champs obligatoires.')
+      setError(t.register.required)
       return
     }
     if (form.password.length < 6) {
-      setError('Le mot de passe doit contenir au moins 6 caractères.')
+      setError(t.register.tooShort)
       return
     }
     setError('')
@@ -46,8 +49,8 @@ export default function Register() {
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
           <i className="bi bi-person-plus-fill text-xl" aria-hidden />
         </span>
-        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">Créer un compte</h1>
-        <p className="mt-1 text-sm text-slate-500">Rejoignez LettreAI et commencez à créer vos lettres dès maintenant.</p>
+        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">{t.register.title}</h1>
+        <p className="mt-1 text-sm text-slate-500">{t.register.subtitle}</p>
       </div>
 
       <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm shadow-slate-200/40">
@@ -55,60 +58,60 @@ export default function Register() {
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Prénom</label>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.register.firstName}</label>
             <input
               value={form.firstName}
               onChange={(e) => set('firstName', e.target.value)}
-              placeholder="Freddy"
+              placeholder={t.register.firstName}
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Nom</label>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.register.lastName}</label>
             <input
               value={form.lastName}
               onChange={(e) => set('lastName', e.target.value)}
-              placeholder="Nom"
+              placeholder={t.register.lastName}
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
           </div>
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">E-mail</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.common.email}</label>
           <input
             type="email"
             value={form.email}
             onChange={(e) => set('email', e.target.value)}
-            placeholder="vous@exemple.com"
+            placeholder={t.common.emailPlaceholder}
             className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">Mot de passe</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.common.password}</label>
           <input
             type="password"
             value={form.password}
             onChange={(e) => set('password', e.target.value)}
-            placeholder="Au moins 6 caractères"
+            placeholder={t.register.passwordPlaceholder}
             className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
           />
         </div>
 
         <Button type="submit" fullWidth size="lg" disabled={loading}>
-          {loading ? 'Création du compte…' : "S'inscrire"}
+          {loading ? t.register.submitting : t.register.submit}
         </Button>
 
         <p className="text-center text-xs leading-relaxed text-slate-400">
-          En vous inscrivant, vous acceptez les conditions d'utilisation et la politique de confidentialité.
+          {t.register.terms}
         </p>
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-500">
-        Vous avez déjà un compte ?{' '}
+        {t.register.haveAccount}{' '}
         <Link to="/connexion" className="font-semibold text-indigo-600 hover:underline">
-          Se connecter
+          {t.register.logIn}
         </Link>
       </p>
     </div>

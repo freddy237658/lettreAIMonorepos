@@ -1,19 +1,23 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
+import { useLanguage } from '@/context/LanguageContext'
 
+// `label` = clé dans m.app.sidebar (le texte vient du dictionnaire FR/EN).
 const items = [
-  { to: '/app/tableau-de-bord', label: 'Tableau de bord', icon: 'bi-grid-1x2-fill' },
-  { to: '/app/mes-lettres', label: 'Mes lettres', icon: 'bi-file-earmark-text-fill' },
-  { to: '/modeles', label: 'Modèles', icon: 'bi-file-earmark-ruled-fill' },
-  { to: '/app/favoris', label: 'Favoris', icon: 'bi-heart-fill' },
-  { to: '/app/notifications', label: 'Notifications', icon: 'bi-bell-fill' },
-  { to: '/app/mon-compte', label: 'Mon compte', icon: 'bi-person-fill' },
-  { to: '/app/parametres', label: 'Paramètres', icon: 'bi-gear-fill' },
-]
+  { to: '/app/tableau-de-bord', label: 'dashboard', icon: 'bi-grid-1x2-fill' },
+  { to: '/app/mes-lettres', label: 'letters', icon: 'bi-file-earmark-text-fill' },
+  { to: '/modeles', label: 'templates', icon: 'bi-file-earmark-ruled-fill' },
+  { to: '/app/favoris', label: 'favorites', icon: 'bi-heart-fill' },
+  { to: '/app/notifications', label: 'notifications', icon: 'bi-bell-fill' },
+  { to: '/app/mon-compte', label: 'account', icon: 'bi-person-fill' },
+  { to: '/app/parametres', label: 'settings', icon: 'bi-gear-fill' },
+] as const
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { logout, user } = useAuth()
   const navigate = useNavigate()
+  const { m } = useLanguage()
+  const t = m.app.sidebar
 
   return (
     <div className="flex h-full w-64 flex-col bg-[#181433] text-slate-300">
@@ -39,7 +43,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             }
           >
             <i className={`bi ${item.icon} text-base`} aria-hidden />
-            {item.label}
+            {t[item.label]}
           </NavLink>
         ))}
       </nav>
@@ -50,7 +54,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             {(user?.firstName?.[0] ?? 'U').toUpperCase()}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-white">{user?.firstName || 'Utilisateur'}</p>
+            <p className="truncate text-sm font-semibold text-white">{user?.firstName || t.userFallback}</p>
             <p className="truncate text-xs text-slate-400">{user?.email}</p>
           </div>
         </div>
@@ -63,7 +67,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
         >
           <i className="bi bi-box-arrow-right text-base" aria-hidden />
-          Déconnexion
+          {t.logout}
         </button>
       </div>
     </div>

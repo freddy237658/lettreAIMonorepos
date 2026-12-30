@@ -7,9 +7,12 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
+import { useLanguage } from '@/context/LanguageContext'
 import { api, errorMessage } from '@/services/api'
 
 export default function ResetPassword() {
+  const { m, f } = useLanguage()
+  const t = m.auth.reset
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const token = params.get('token') ?? ''
@@ -24,8 +27,8 @@ export default function ResetPassword() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    if (password.length < 6) return setError('Le mot de passe doit contenir au moins 6 caractères.')
-    if (password !== confirm) return setError('Les deux mots de passe ne correspondent pas.')
+    if (password.length < 6) return setError(t.tooShort)
+    if (password !== confirm) return setError(t.mismatch)
     setError('')
     setLoading(true)
     try {
@@ -52,32 +55,32 @@ export default function ResetPassword() {
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
           <i className="bi bi-shield-lock-fill text-xl" aria-hidden />
         </span>
-        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">Nouveau mot de passe</h1>
-        <p className="mt-1 text-sm text-slate-500">Choisissez un nouveau mot de passe pour {email || 'votre compte'}.</p>
+        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">{t.title}</h1>
+        <p className="mt-1 text-sm text-slate-500">{f(t.subtitle, { who: email || t.yourAccount })}</p>
       </div>
 
       <div className="rounded-2xl border border-slate-100 bg-white p-6">
         {invalidLink ? (
           <p className="rounded-xl bg-rose-50 px-3 py-3 text-sm font-medium text-rose-600">
-            Ce lien est incomplet ou invalide. Demandez-en un nouveau depuis « Mot de passe oublié ».
+            {t.invalid}
           </p>
         ) : done ? (
           <p className="rounded-xl bg-emerald-50 px-3 py-3 text-sm font-medium text-emerald-700">
-            <i className="bi bi-check-circle-fill mr-1" aria-hidden /> Mot de passe modifié. Redirection vers la connexion…
+            <i className="bi bi-check-circle-fill mr-1" aria-hidden /> {t.done}
           </p>
         ) : (
           <form onSubmit={onSubmit} className="space-y-4">
             {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-medium text-rose-600">{error}</p>}
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Nouveau mot de passe</label>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.newPassword}</label>
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Confirmer le mot de passe</label>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.confirm}</label>
               <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} />
             </div>
             <Button type="submit" fullWidth size="lg" disabled={loading}>
-              {loading ? 'Enregistrement…' : 'Enregistrer le mot de passe'}
+              {loading ? t.submitting : t.submit}
             </Button>
           </form>
         )}
@@ -85,7 +88,7 @@ export default function ResetPassword() {
 
       <p className="mt-6 text-center text-sm text-slate-500">
         <Link to="/connexion" className="font-semibold text-indigo-600 hover:underline">
-          ← Retour à la connexion
+          {t.back}
         </Link>
       </p>
     </div>

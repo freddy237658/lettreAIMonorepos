@@ -11,10 +11,10 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
+import { useLanguage } from '@/context/LanguageContext'
 import { errorMessage } from '@/services/api'
 import {
   METHOD_ICONS,
-  STATUS_LABEL,
   createPayment,
   fetchMethods,
   fetchPayment,
@@ -35,6 +35,8 @@ export interface CheckoutTarget {
 
 export function CheckoutModal({ target, onClose }: { target: CheckoutTarget; onClose: () => void }) {
   const { refresh, user } = useAuth()
+  const { m: msgs, f } = useLanguage()
+  const t = msgs.billing.checkout
   const [methods, setMethods] = useState<PaymentMethod[]>([])
   const [currency, setCurrency] = useState<'XAF' | 'EUR'>('XAF')
   const [method, setMethod] = useState('')
@@ -96,8 +98,8 @@ export function CheckoutModal({ target, onClose }: { target: CheckoutTarget; onC
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
       <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-slate-900">Paiement sécurisé</h3>
-          <button type="button" onClick={onClose} aria-label="Fermer" className="text-slate-400 hover:text-slate-700">
+          <h3 className="text-base font-bold text-slate-900">{t.title}</h3>
+          <button type="button" onClick={onClose} aria-label={t.close} className="text-slate-400 hover:text-slate-700">
             <i className="bi bi-x-lg" aria-hidden />
           </button>
         </div>
@@ -115,18 +117,18 @@ export function CheckoutModal({ target, onClose }: { target: CheckoutTarget; onC
                     currency === c ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600'
                   }`}
                 >
-                  {c === 'XAF' ? 'Franc CFA (FCFA)' : 'Euro (€)'}
+                  {c === 'XAF' ? t.xaf : t.eur}
                 </button>
               ))}
             </div>
 
-            <p className="mb-2 mt-5 text-xs font-medium text-slate-500">Choisissez votre moyen de paiement</p>
+            <p className="mb-2 mt-5 text-xs font-medium text-slate-500">{t.chooseMethod}</p>
             {loading ? (
               <div className="flex justify-center py-6 text-indigo-500">
                 <Spinner />
               </div>
             ) : available.length === 0 ? (
-              <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">Aucun moyen de paiement disponible pour cette devise.</p>
+              <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">{t.noMethod}</p>
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 {available.map((m) => (
@@ -147,7 +149,7 @@ export function CheckoutModal({ target, onClose }: { target: CheckoutTarget; onC
 
             {selected?.requiresPhone && (
               <div className="mt-4">
-                <label className="mb-1.5 block text-xs font-medium text-slate-500">Numéro {selected.label}</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-500">{f(t.numberOf, { method: selected.label })}</label>
                 <input
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -158,15 +160,15 @@ export function CheckoutModal({ target, onClose }: { target: CheckoutTarget; onC
             )}
 
             <div className="mt-5 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
-              <span className="text-sm text-slate-600">Total estimé</span>
+              <span className="text-sm text-slate-600">{t.estimated}</span>
               <span className="text-sm font-bold text-slate-900">{target.estimate[currency]}</span>
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-400">Le montant exact est calculé et confirmé par le serveur.</p>
+            <p className="mt-1.5 text-[11px] text-slate-400">{t.serverConfirms}</p>
 
             {error && <p className="mt-4 rounded-xl bg-rose-50 px-3 py-2 text-sm font-medium text-rose-600">{error}</p>}
 
             <Button fullWidth size="lg" className="mt-5" disabled={!selected || submitting || (selected.requiresPhone && !phone)} onClick={pay} icon={<i className="bi bi-lock-fill" />}>
-              {submitting ? 'Création du paiement…' : 'Payer maintenant'}
+              {submitting ? t.creating : t.payNow}
             </Button>
           </>
         ) : (
@@ -176,13 +178,13 @@ export function CheckoutModal({ target, onClose }: { target: CheckoutTarget; onC
                 <div className="flex justify-center text-indigo-500">
                   <Spinner className="h-8 w-8" />
                 </div>
-                <p className="mt-4 text-sm font-semibold text-slate-900">En attente de confirmation…</p>
+                <p className="mt-4 text-sm font-semibold text-slate-900">{t.waiting}</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {payment.instructions ?? 'Terminez le paiement auprès de votre prestataire.'}
+                  {payment.instructions ?? t.finish}
                 </p>
                 {payment.checkoutUrl && (
                   <a href={payment.checkoutUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs font-semibold text-indigo-600 hover:underline">
-                    Ouvrir la page de paiement
+                    {t.openPage}
                   </a>
                 )}
                 {import.meta.env.DEV && (
@@ -199,7 +201,7 @@ export function CheckoutModal({ target, onClose }: { target: CheckoutTarget; onC
                 <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-3xl text-emerald-500">
                   <i className="bi bi-check-circle-fill" aria-hidden />
                 </span>
-                <p className="mt-4 text-sm font-semibold text-slate-900">Paiement confirmé — {payment.amountDisplay}</p>
+                <p className="mt-4 text-sm font-semibold text-slate-900">{f(t.confirmed, { amount: payment.amountDisplay })}</p>
                 <p className="mt-1 text-xs text-slate-500">{payment.label}</p>
               </>
             )}
@@ -208,12 +210,12 @@ export function CheckoutModal({ target, onClose }: { target: CheckoutTarget; onC
                 <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-50 text-3xl text-rose-500">
                   <i className="bi bi-x-circle-fill" aria-hidden />
                 </span>
-                <p className="mt-4 text-sm font-semibold text-slate-900">{STATUS_LABEL[payment.status].label}</p>
+                <p className="mt-4 text-sm font-semibold text-slate-900">{(msgs.billing.status as Record<string, string>)[payment.status] ?? payment.status}</p>
                 {payment.failureReason && <p className="mt-1 text-xs text-slate-500">{payment.failureReason}</p>}
               </>
             )}
             <Button fullWidth variant={payment.status === 'paye' ? 'primary' : 'outline'} className="mt-6" onClick={onClose}>
-              {payment.status === 'en_attente' ? 'Fermer (le paiement continue en arrière-plan)' : 'Fermer'}
+              {payment.status === 'en_attente' ? t.closeBackground : t.close}
             </Button>
           </div>
         )}

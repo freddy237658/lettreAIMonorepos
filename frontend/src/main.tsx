@@ -7,10 +7,12 @@ import { NotificationProvider } from '@/context/NotificationContext'
 import { LetterProvider } from '@/context/LetterContext'
 import { CatalogProvider } from '@/context/CatalogContext'
 import { LanguageProvider } from '@/context/LanguageContext'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <ErrorBoundary>
     <BrowserRouter>
       <AuthProvider>
         <LanguageProvider>
@@ -24,5 +26,6 @@ createRoot(document.getElementById('root')!).render(
         </LanguageProvider>
       </AuthProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   </StrictMode>,
 )

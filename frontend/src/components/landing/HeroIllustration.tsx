@@ -1,8 +1,9 @@
-type CardType = 'stage' | 'motivation' | 'administratif' | 'emploi'
+import { useMessages } from '@/context/LanguageContext'
+type CardType = 'stage' | 'motivation' | 'administratif'
 
 interface HeroCard {
   type: CardType
-  title: string
+  label: 'cardInternship' | 'cardMotivation' | 'cardAdmin'
   x: number
   y: number
   rotate: number
@@ -13,11 +14,11 @@ interface HeroCard {
 const CARD_W = 140
 const CARD_H = 100
 
+// Trois cartes seulement, placées AUTOUR de l'écran (aucune ne passe derrière l'ordinateur : leur titre reste lisible).
 const CARDS: HeroCard[] = [
-  { type: 'stage', title: 'Demande de stage', x: 54, y: 26, rotate: -10, tint: '#F3E8FF', color: '#7C3AED' },
-  { type: 'motivation', title: 'Lettre de motivation', x: 214, y: 4, rotate: 3, tint: '#DBEAFE', color: '#2563EB' },
-  { type: 'administratif', title: 'Lettre administrative', x: 378, y: 24, rotate: 10, tint: '#F3E8FF', color: '#7C3AED' },
-  { type: 'emploi', title: "Demande d'emploi", x: 468, y: 146, rotate: 7, tint: '#DBEAFE', color: '#2563EB' },
+  { type: 'stage', label: 'cardInternship', x: 40, y: 26, rotate: -9, tint: '#F3E8FF', color: '#7C3AED' },
+  { type: 'motivation', label: 'cardMotivation', x: 214, y: -12, rotate: 3, tint: '#DBEAFE', color: '#2563EB' },
+  { type: 'administratif', label: 'cardAdmin', x: 488, y: 14, rotate: 9, tint: '#F3E8FF', color: '#7C3AED' },
 ]
 
 const KEY_ROWS = [262, 267.5, 273, 278.5]
@@ -64,13 +65,6 @@ function CardIcon({ type, color }: { type: CardType; color: string }) {
           </g>
         </g>
       )
-    case 'emploi':
-      return (
-        <g fill={color}>
-          <circle cx="12" cy="7" r="4" />
-          <path d="M4 20 A8 8 0 0 1 20 20 Z" />
-        </g>
-      )
   }
 }
 
@@ -106,13 +100,14 @@ function Flower({
 }
 
 export function HeroIllustration() {
+  const m = useMessages().heroArt
   return (
     <div className="relative mx-auto w-full max-w-[680px]">
       <svg
-        viewBox="44 0 576 322"
+        viewBox="30 -16 620 338"
         className="h-auto w-full font-sans"
         role="img"
-        aria-label="Aperçu de l'application LettreAI sur un ordinateur portable, entouré de modèles de lettres et d'un assistant IA"
+        aria-label={m.aria}
       >
         <defs>
           <linearGradient id="liPrimary" x1="0" y1="0" x2="1" y2="1">
@@ -144,14 +139,14 @@ export function HeroIllustration() {
 
         {/* Cartes de modèles flottantes */}
         {CARDS.map((card) => (
-          <g key={card.title} transform={`translate(${card.x} ${card.y}) rotate(${card.rotate})`} filter="url(#liCard)">
+          <g key={card.type} transform={`translate(${card.x} ${card.y}) rotate(${card.rotate})`} filter="url(#liCard)">
             <rect width={CARD_W} height={CARD_H} rx="12" fill="#FFFFFF" stroke="#EEF2F7" />
             <rect x="14" y="14" width="30" height="30" rx="9" fill={card.tint} />
             <g transform="translate(19 19)">
               <CardIcon type={card.type} color={card.color} />
             </g>
             <text x="14" y="62" fontSize="9.5" fontWeight="700" fill="#101B45">
-              {card.title}
+              {m[card.label]}
             </text>
             <rect x="14" y="72" width="90" height="3.6" rx="1.8" fill="#E2E8F0" />
             <rect x="14" y="80" width="64" height="3.6" rx="1.8" fill="#EEF2F7" />
@@ -191,9 +186,9 @@ export function HeroIllustration() {
           <rect x="202" y="119" width="53" height="13" rx="4" fill="url(#liPrimary)" />
           <circle cx="209" cy="125.5" r="2.6" fill="#FFFFFF" />
           <text x="215" y="128.5" fontSize="5.6" fontWeight="700" fill="#FFFFFF">
-            Accueil
+            {m.menu[0]}
           </text>
-          {['Mes lettres', 'Modèles', 'Favoris', 'Mon compte'].map((label, i) => (
+          {m.menu.slice(1).map((label, i) => (
             <g key={label}>
               <circle cx="209" cy={139 + i * 12} r="2.6" fill="#94A3B8" />
               <text x="215" y={142 + i * 12} fontSize="5.6" fill="#64748B">
@@ -204,12 +199,12 @@ export function HeroIllustration() {
 
           {/* En-tête de la zone principale */}
           <text x="272" y="110" fontSize="9.5" fontWeight="800" fill="#101B45">
-            Lettre de motivation
+            {m.docTitle}
           </text>
           <rect x="372" y="98" width="84" height="17" rx="8.5" fill="url(#liPrimary)" />
           <Sparkle x={384} y={107} s={0.55} color="#FFFFFF" />
           <text x="392" y="110" fontSize="6.5" fontWeight="700" fill="#FFFFFF">
-            Générer avec l&apos;IA
+            {m.generate}
           </text>
 
           {/* Barre d'outils */}
@@ -253,7 +248,7 @@ export function HeroIllustration() {
           <rect x="22" y="60" width="48" height="48" rx="15" fill="#FFFFFF" stroke="#DBEAFE" strokeWidth="2.4" />
           <rect x="37" y="74" width="20" height="17" rx="5" fill="url(#liPrimary)" />
           <text x="47" y="86.5" fontSize="8" fontWeight="800" fill="#FFFFFF" textAnchor="middle">
-            IA
+            {m.ai}
           </text>
           <rect x="70" y="66" width="13" height="26" rx="6.5" fill="#FFFFFF" stroke="#DBEAFE" strokeWidth="2.4" />
           <rect

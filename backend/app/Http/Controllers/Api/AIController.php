@@ -50,7 +50,7 @@ class AIController extends Controller
         $result = $this->ai->run(
             user: $user,
             task: 'generate',
-            system: $this->prompts->system(),
+            system: $this->prompts->system($request->input('language', 'fr')),
             prompt: $this->prompts->generate($template, $data, $request->input('tone', 'professionnel')),
             options: $this->prompts->options('generate'),
             letterId: $request->integer('letter_id') ?: null,
@@ -72,7 +72,7 @@ class AIController extends Controller
         $result = $this->ai->run(
             user: $user,
             task: $task,
-            system: $this->prompts->system(),
+            system: $this->prompts->system($request->input('language', 'fr')),
             prompt: $this->prompts->transform($task, $request->input('text'), $request->input('tone')),
             options: $this->prompts->options($task),
             letterId: $request->integer('letter_id') ?: null,
