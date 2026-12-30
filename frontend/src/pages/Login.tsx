@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
+import { useLanguage } from '@/context/LanguageContext'
 import { Button } from '@/components/ui/Button'
 import { AuthArt } from '@/components/illustrations/Illustrations'
 import { errorMessage } from '@/services/api'
 
 export default function Login() {
   const { login } = useAuth()
+  const { m } = useLanguage()
+  const t = m.auth
   const navigate = useNavigate()
   const location = useLocation() as { state?: { from?: string } }
   const [email, setEmail] = useState('')
@@ -18,7 +21,7 @@ export default function Login() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (!email || !password) {
-      setError('Merci de renseigner votre e-mail et votre mot de passe.')
+      setError(t.login.missing)
       return
     }
     setError('')
@@ -40,8 +43,8 @@ export default function Login() {
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
           <i className="bi bi-envelope-paper-fill text-xl" aria-hidden />
         </span>
-        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">Connexion</h1>
-        <p className="mt-1 text-sm text-slate-500">Bon retour ! Connectez-vous à votre compte.</p>
+        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">{t.login.title}</h1>
+        <p className="mt-1 text-sm text-slate-500">{t.login.subtitle}</p>
       </div>
 
       <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm shadow-slate-200/40">
@@ -51,14 +54,14 @@ export default function Login() {
 
         <div>
           <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-700">
-            E-mail
+            {t.common.email}
           </label>
           <input
             id="email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="vous@exemple.com"
+            placeholder={t.common.emailPlaceholder}
             className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
           />
         </div>
@@ -66,10 +69,10 @@ export default function Login() {
         <div>
           <div className="mb-1.5 flex items-center justify-between">
             <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-              Mot de passe
+              {t.common.password}
             </label>
             <Link to="/mot-de-passe-oublie" className="text-xs font-medium text-indigo-600 hover:underline">
-              Mot de passe oublié ?
+              {t.login.forgot}
             </Link>
           </div>
           <input
@@ -89,19 +92,19 @@ export default function Login() {
             onChange={(e) => setRemember(e.target.checked)}
             className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-400"
           />
-          Se souvenir de moi
+          {t.login.remember}
         </label>
 
         <Button type="submit" fullWidth size="lg" disabled={loading}>
-          {loading ? 'Connexion…' : 'Se connecter'}
+          {loading ? t.login.submitting : t.login.submit}
         </Button>
 
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-500">
-        Vous n'avez pas de compte ?{' '}
+        {t.login.noAccount}{' '}
         <Link to="/inscription" className="font-semibold text-indigo-600 hover:underline">
-          S'inscrire
+          {t.login.signUp}
         </Link>
       </p>
     </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Badge } from '@/components/ui/Primitives'
-import { SHOWCASE_CARDS, SHOWCASE_CATEGORIES } from '@/data/showcase'
+import { SHOWCASE_CARDS, SHOWCASE_CATEGORY_IDS } from '@/data/showcase'
+import { useMessages } from '@/context/LanguageContext'
 import { CategoryCard } from './CategoryCard'
 
 const ASYMMETRIC_PATTERN = ['lg:col-span-8', 'lg:col-span-4', 'lg:col-span-4', 'lg:col-span-8']
@@ -17,7 +18,8 @@ function gridSpan(index: number, total: number) {
 }
 
 export function CategoriesShowcase() {
-  const [active, setActive] = useState('tous')
+  const m = useMessages().showcase
+  const [active, setActive] = useState<string>('tous')
   const cards = SHOWCASE_CARDS.filter((card) => card.categories.includes(active))
 
   return (
@@ -25,35 +27,34 @@ export function CategoriesShowcase() {
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <Badge tone="violet">
-            <i className="bi bi-stars" aria-hidden /> Explorez nos modèles
+            <i className="bi bi-stars" aria-hidden /> {m.badge}
           </Badge>
           <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">
-            Trouvez le modèle de lettre{' '}
+            {m.titleA}{' '}
             <span className="bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
-              qui vous correspond
+              {m.titleHighlight}
             </span>
           </h2>
           <p className="mt-3 text-sm text-slate-500 sm:text-[15px]">
-            Découvrez des modèles adaptés à vos besoins et rédigez des lettres professionnelles, claires et
-            personnalisées en quelques secondes grâce à l'intelligence artificielle.
+            {m.intro}
           </p>
         </div>
 
         <div className="-mx-1 mt-8 mb-2 flex gap-2 overflow-x-auto px-1 pb-2 lg:flex-wrap lg:justify-center lg:overflow-visible">
-          {SHOWCASE_CATEGORIES.map((cat) => {
-            const isActive = active === cat.id
+          {SHOWCASE_CATEGORY_IDS.map((id) => {
+            const isActive = active === id
             const activeStyle = 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md'
             const inactiveStyle =
               'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-indigo-700 hover:ring-indigo-300 hover:bg-indigo-50/50'
             return (
               <button
-                key={cat.id}
+                key={id}
                 type="button"
-                onClick={() => setActive(cat.id)}
+                onClick={() => setActive(id)}
                 aria-pressed={isActive}
                 className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition duration-200 ${isActive ? activeStyle : inactiveStyle}`}
               >
-                {cat.label}
+                {m.categories[id]}
               </button>
             )
           })}

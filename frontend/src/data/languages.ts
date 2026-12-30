@@ -1,17 +1,16 @@
+import type { LangCode } from '@/i18n'
+
 export interface Language {
   /** Code ISO utilisé comme `lang` et comme identifiant de drapeau */
-  code: string
-  /** Nom de la langue affiché à l'utilisateur */
+  code: LangCode
+  /** Nom de la langue, écrit dans sa propre langue (toujours lisible, quelle que soit la langue active) */
   label: string
 }
 
+/** Langues réellement prises en charge. Pour en ajouter une : un dictionnaire dans src/i18n + une ligne ici. */
 export const LANGUAGES: Language[] = [
   { code: 'fr', label: 'Français' },
   { code: 'en', label: 'English' },
-  { code: 'es', label: 'Español' },
-  { code: 'de', label: 'Deutsch' },
-  { code: 'it', label: 'Italiano' },
-  { code: 'pt', label: 'Português' },
 ]
 
 export const DEFAULT_LANGUAGE = LANGUAGES[0]

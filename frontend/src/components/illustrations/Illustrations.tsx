@@ -10,6 +10,7 @@
  *   indigo #4f46e5 · violet #7c3aed · ciel #e0e7ff · peau #f6c9a6 / #c68b59 · papier blanc
  */
 import type { SVGProps } from 'react'
+import { useLanguage } from '@/context/LanguageContext'
 
 type P = SVGProps<SVGSVGElement>
 
@@ -33,8 +34,9 @@ function Person({ x, y, skin, hair, shirt, flip = false }: { x: number; y: numbe
 
 /** Scène : personnes qui rédigent leur lettre avec LettreAI (bureau + ordinateur + feuille). */
 export function WriterScene(props: P) {
+  const { m } = useLanguage()
   return (
-    <svg viewBox="0 0 520 380" role="img" aria-label="Une personne rédige une lettre à son bureau" {...props}>
+    <svg viewBox="0 0 520 380" role="img" aria-label={m.art.writer} {...props}>
       <defs>
         <linearGradient id="ws-bg" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#eef2ff" />
@@ -90,8 +92,9 @@ export function WriterScene(props: P) {
 
 /** Duo : deux personnes qui comparent une lettre terminée (pour la section "lettres propres"). */
 export function ReviewScene(props: P) {
+  const { m } = useLanguage()
   return (
-    <svg viewBox="0 0 520 340" role="img" aria-label="Deux personnes relisent une lettre terminée" {...props}>
+    <svg viewBox="0 0 520 340" role="img" aria-label={m.art.review} {...props}>
       <rect width="520" height="340" rx="28" fill="#f5f3ff" />
       <ellipse cx="260" cy="312" rx="220" ry="14" fill="#ddd6fe" />
       {/* grande lettre */}
@@ -117,8 +120,9 @@ export function ReviewScene(props: P) {
 
 /** Feuille propre générique (lettre de motivation / demande) — décor de cartes et d'états vides. */
 export function CleanLetter({ accent = '#4f46e5', ...props }: P & { accent?: string }) {
+  const { m } = useLanguage()
   return (
-    <svg viewBox="0 0 200 260" role="img" aria-label="Exemple de lettre propre" {...props}>
+    <svg viewBox="0 0 200 260" role="img" aria-label={m.art.cleanLetter} {...props}>
       <rect x="6" y="6" width="188" height="248" rx="6" fill="#fff" stroke="#e2e8f0" strokeWidth="2" />
       <rect x="22" y="24" width="64" height="7" rx="3.5" fill={accent} />
       <rect x="22" y="38" width="44" height="4" rx="2" fill="#cbd5e1" />
@@ -135,8 +139,9 @@ export function CleanLetter({ accent = '#4f46e5', ...props }: P & { accent?: str
 
 /** Illustration d'étape (1 à 4) : choisir, remplir, générer, télécharger. */
 export function StepArt({ step, ...props }: P & { step: 1 | 2 | 3 | 4 }) {
+  const { m, f } = useLanguage()
   return (
-    <svg viewBox="0 0 120 120" role="img" aria-label={`Étape ${step}`} {...props}>
+    <svg viewBox="0 0 120 120" role="img" aria-label={f(m.art.step, { n: step })} {...props}>
       <circle cx="60" cy="60" r="56" fill="#eef2ff" />
       {step === 1 && (
         <g>
@@ -184,8 +189,9 @@ export function StepArt({ step, ...props }: P & { step: 1 | 2 | 3 | 4 }) {
 
 /** État vide : « Vous n'avez pas encore de lettre ». */
 export function EmptyLetters(props: P) {
+  const { m } = useLanguage()
   return (
-    <svg viewBox="0 0 240 180" role="img" aria-label="Aucune lettre pour le moment" {...props}>
+    <svg viewBox="0 0 240 180" role="img" aria-label={m.art.emptyLetters} {...props}>
       <ellipse cx="120" cy="160" rx="90" ry="9" fill="#e0e7ff" />
       <g transform="rotate(-8 90 90)">
         <rect x="52" y="40" width="80" height="102" rx="6" fill="#fff" stroke="#c7d2fe" strokeWidth="2" />
@@ -207,8 +213,9 @@ export function EmptyLetters(props: P) {
 
 /** Bandeau pour les pages de connexion / inscription. */
 export function AuthArt(props: P) {
+  const { m } = useLanguage()
   return (
-    <svg viewBox="0 0 320 120" role="img" aria-label="Lettres et enveloppe" {...props}>
+    <svg viewBox="0 0 320 120" role="img" aria-label={m.art.envelope} {...props}>
       <path d="M0 100c60-30 120-30 160-8s110 14 160-10v38H0z" fill="#eef2ff" />
       <g transform="translate(40 20) rotate(-8)">
         <rect width="64" height="80" rx="5" fill="#fff" stroke="#c7d2fe" strokeWidth="2" />

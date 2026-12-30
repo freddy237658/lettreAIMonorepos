@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
+import { useLanguage } from '@/context/LanguageContext'
 import { ApiError, api, errorMessage, unwrap } from '@/services/api'
 import { fetchPlans, monthlyPrice, type ApiPlan } from '@/services/plans'
 import { STATUS_LABEL, fetchPayments, type Payment } from '@/services/payments'
@@ -31,6 +32,9 @@ const inputCls =
 
 export default function Account() {
   const { user, updateProfile, plan, credits, refresh, isAdmin } = useAuth()
+  const { m, f: fmt, locale } = useLanguage()
+  const t = m.billing.account
+  const planNames = t.planNames as Record<string, string>
   const [tab, setTab] = useState<Tab>('profil')
   const [form, setForm] = useState({
     firstName: user?.firstName ?? '',
@@ -76,7 +80,7 @@ export default function Account() {
     setSaving(true)
     try {
       await updateProfile(form)
-      flash(true, 'Profil mis à jour.')
+      flash(true, t.profileUpdated)
     } catch (err) {
       flash(false, errorMessage(err))
     } finally {
@@ -91,19 +95,19 @@ export default function Account() {
     try {
       await api.post(`/user/${kind}`, body)
       await refresh()
-      flash(true, kind === 'photo' ? 'Photo mise à jour.' : 'Signature mise à jour.')
+      flash(true, kind === 'photo' ? t.photoUpdated : t.signatureUpdated)
     } catch (err) {
       flash(false, errorMessage(err))
     }
   }
 
   async function cancelSubscription() {
-    if (!window.confirm("Annuler le renouvellement ? Vous gardez l'accès jusqu'à la fin de la période payée.")) return
+    if (!window.confirm(t.confirmCancel)) return
     try {
       await api.post('/subscription/cancel')
       const r = await api.get<unknown>('/subscription')
       setSubscription(unwrap<SubscriptionState>(r).subscription)
-      flash(true, 'Renouvellement annulé.')
+      flash(true, t.cancelled)
     } catch (err) {
       flash(false, errorMessage(err))
     }
@@ -118,32 +122,27 @@ export default function Account() {
         password_confirmation: pwd.next,
       })
       setPwd({ current: '', next: '' })
-      flash(true, 'Mot de passe mis à jour.')
+      flash(true, t.passwordUpdated)
     } catch (err) {
-      flash(false, err instanceof ApiError && err.status === 404 ? "Cette fonction n'est pas encore activée côté serveur (voir backend-ajouts)." : errorMessage(err))
+      flash(false, err instanceof ApiError && err.status === 404 ? t.passwordUnavailable : errorMessage(err))
     }
   }
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'profil', label: 'Profil' },
-    { id: 'abonnement', label: 'Abonnement' },
-    { id: 'facturation', label: 'Facturation' },
-    { id: 'securite', label: 'Sécurité' },
-  ]
+  const tabs: Tab[] = ['profil', 'abonnement', 'facturation', 'securite']
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Mon compte</h1>
+      <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">{t.title}</h1>
 
       <div className="mt-5 flex gap-1 border-b border-slate-100">
-        {tabs.map((t) => (
+        {tabs.map((id) => (
           <button
-            key={t.id}
+            key={id}
             type="button"
-            onClick={() => setTab(t.id)}
-            className={`border-b-2 px-3 py-2.5 text-sm font-semibold transition ${tab === t.id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+            onClick={() => setTab(id)}
+            className={`border-b-2 px-3 py-2.5 text-sm font-semibold transition ${tab === id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
           >
-            {t.label}
+            {t.tabs[id]}
           </button>
         ))}
       </div>
@@ -160,21 +159,21 @@ export default function Account() {
                 <span className="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-100 text-xl font-bold text-indigo-600">{(form.firstName[0] ?? 'U').toUpperCase()}</span>
               )}
               <div>
-                <p className="text-sm font-semibold text-slate-800">Photo de profil</p>
+                <p className="text-sm font-semibold text-slate-800">{t.photo}</p>
                 <button type="button" onClick={() => photoRef.current?.click()} className="text-xs font-medium text-indigo-600 hover:underline">
-                  Changer la photo
+                  {t.changePhoto}
                 </button>
                 <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => upload('photo', e.target.files?.[0])} />
               </div>
             </div>
             <div className="flex items-center gap-4">
               <span className="flex h-16 w-28 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-200 bg-slate-50">
-                {user?.signatureUrl ? <img src={user.signatureUrl} alt="Signature" className="max-h-full max-w-full object-contain" /> : <i className="bi bi-pen text-slate-300" aria-hidden />}
+                {user?.signatureUrl ? <img src={user.signatureUrl} alt={t.signature} className="max-h-full max-w-full object-contain" /> : <i className="bi bi-pen text-slate-300" aria-hidden />}
               </span>
               <div>
-                <p className="text-sm font-semibold text-slate-800">Signature</p>
+                <p className="text-sm font-semibold text-slate-800">{t.signature}</p>
                 <button type="button" onClick={() => signatureRef.current?.click()} className="text-xs font-medium text-indigo-600 hover:underline">
-                  Importer ma signature
+                  {t.importSignature}
                 </button>
                 <input ref={signatureRef} type="file" accept="image/*" hidden onChange={(e) => upload('signature', e.target.files?.[0])} />
               </div>
@@ -183,41 +182,41 @@ export default function Account() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Prénom</label>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.firstName}</label>
               <input value={form.firstName} onChange={(e) => setForm((f) => ({ ...f, firstName: e.target.value }))} className={inputCls} />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Nom</label>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.lastName}</label>
               <input value={form.lastName} onChange={(e) => setForm((f) => ({ ...f, lastName: e.target.value }))} className={inputCls} />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">E-mail</label>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.email}</label>
               <input type="email" value={user?.email ?? ''} disabled className={`${inputCls} bg-slate-50 text-slate-400`} />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Téléphone</label>
-              <input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} placeholder="Ex. +237 6 12 34 56 78" className={inputCls} />
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.phone}</label>
+              <input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} placeholder={t.phonePlaceholder} className={inputCls} />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Ville</label>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.city}</label>
               <input value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} className={inputCls} />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Pays</label>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.country}</label>
               <input value={form.country} onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))} className={inputCls} />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Profession</label>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.profession}</label>
               <input value={form.profession} onChange={(e) => setForm((f) => ({ ...f, profession: e.target.value }))} className={inputCls} />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Établissement</label>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.institution}</label>
               <input value={form.institution} onChange={(e) => setForm((f) => ({ ...f, institution: e.target.value }))} className={inputCls} />
             </div>
           </div>
 
           <Button type="submit" disabled={saving}>
-            {saving ? 'Enregistrement…' : 'Enregistrer'}
+            {saving ? t.saving : t.save}
           </Button>
         </form>
       )}
@@ -225,19 +224,19 @@ export default function Account() {
       {tab === 'abonnement' && (
         <div className="mt-6 space-y-3">
           <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-500">Formule actuelle</p>
-            <p className="mt-1 text-lg font-extrabold capitalize text-slate-900">{isAdmin ? 'Administrateur' : plan}</p>
-            <p className="mt-1 text-sm text-slate-600">{credits === Infinity ? 'Générations IA illimitées' : `${credits} crédit${credits > 1 ? 's' : ''} IA restant${credits > 1 ? 's' : ''}`}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-500">{t.currentPlan}</p>
+            <p className="mt-1 text-lg font-extrabold capitalize text-slate-900">{isAdmin ? t.adminName : (planNames[plan] ?? plan)}</p>
+            <p className="mt-1 text-sm text-slate-600">{credits === Infinity ? t.unlimited : fmt(credits > 1 ? t.creditsLeftMany : t.creditsLeft, { n: credits })}</p>
             {subscription && (
               <p className="mt-2 text-xs text-slate-500">
                 {subscription.cancelledAt
-                  ? `Annulé — accès jusqu'au ${subscription.endsAt ? new Date(subscription.endsAt).toLocaleDateString('fr-FR') : 'terme de la période'}.`
-                  : `Facturation ${subscription.billingCycle}${subscription.endsAt ? ` · renouvellement le ${new Date(subscription.endsAt).toLocaleDateString('fr-FR')}` : ''}.`}
+                  ? fmt(t.cancelledUntil, { date: subscription.endsAt ? new Date(subscription.endsAt).toLocaleDateString(locale) : t.endOfPeriod })
+                  : `${fmt(t.billing, { cycle: (t.cycles as Record<string, string>)[subscription.billingCycle] ?? subscription.billingCycle })}${subscription.endsAt ? fmt(t.renewal, { date: new Date(subscription.endsAt).toLocaleDateString(locale) }) : ''}.`}
               </p>
             )}
             {subscription && !subscription.cancelledAt && plan !== 'gratuit' && (
               <Button variant="outline" size="sm" className="mt-3" onClick={cancelSubscription}>
-                Annuler le renouvellement
+                {t.cancelRenewal}
               </Button>
             )}
           </div>
@@ -246,15 +245,15 @@ export default function Account() {
             <div key={p.id} className={`flex flex-col gap-3 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between ${plan === p.id ? 'border-indigo-300 bg-white' : 'border-slate-100 bg-white'}`}>
               <div>
                 <div className="flex items-center gap-2">
-                  <p className="text-sm font-bold text-slate-900">{p.name}</p>
-                  {plan === p.id && <Badge tone="indigo">Plan actuel</Badge>}
-                  {p.highlight && plan !== p.id && <Badge tone="violet">Populaire</Badge>}
+                  <p className="text-sm font-bold text-slate-900">{planNames[p.id] ?? p.name}</p>
+                  {plan === p.id && <Badge tone="indigo">{t.currentBadge}</Badge>}
+                  {p.highlight && plan !== p.id && <Badge tone="violet">{t.popular}</Badge>}
                 </div>
-                <p className="mt-0.5 text-xs text-slate-500">{monthlyPrice(p, 'XAF', false)} / mois</p>
+                <p className="mt-0.5 text-xs text-slate-500">{fmt(t.perMonth, { price: monthlyPrice(p, 'XAF', false) })}</p>
               </div>
               {plan !== p.id && p.id !== 'gratuit' && (
                 <Link to="/tarifs" className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-center text-xs font-semibold text-white hover:brightness-110">
-                  Choisir {p.name}
+                  {fmt(t.choose, { name: planNames[p.id] ?? p.name })}
                 </Link>
               )}
             </div>
@@ -265,7 +264,7 @@ export default function Account() {
       {tab === 'facturation' && (
         <div className="mt-6 space-y-6">
           {payments.length === 0 ? (
-            <EmptyState illustration={<EmptyLetters className="h-28 w-40" />} title="Aucun paiement enregistré" text="Vos reçus apparaîtront ici après un abonnement ou un achat de crédits." />
+            <EmptyState illustration={<EmptyLetters className="h-28 w-40" />} title={t.noPayments} text={t.noPaymentsText} />
           ) : (
             <div className="space-y-2">
               {payments.map((p) => (
@@ -273,12 +272,12 @@ export default function Account() {
                   <div>
                     <p className="text-sm font-semibold text-slate-800">{p.label}</p>
                     <p className="text-xs text-slate-400">
-                      {p.method} · {new Date(p.createdAt).toLocaleDateString('fr-FR')} · {p.id}
+                      {p.method} · {new Date(p.createdAt).toLocaleDateString(locale)} · {p.id}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-semibold text-slate-800">{p.amountDisplay}</p>
-                    <Badge tone={STATUS_LABEL[p.status]?.tone ?? 'slate'}>{STATUS_LABEL[p.status]?.label ?? p.status}</Badge>
+                    <Badge tone={STATUS_LABEL[p.status]?.tone ?? 'slate'}>{(m.billing.status as Record<string, string>)[p.status] ?? p.status}</Badge>
                   </div>
                 </div>
               ))}
@@ -287,15 +286,15 @@ export default function Account() {
 
           {transactions.length > 0 && (
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Historique des crédits</h2>
+              <h2 className="text-sm font-semibold text-slate-900">{t.creditHistory}</h2>
               <div className="mt-3 divide-y divide-slate-50 rounded-2xl border border-slate-100 bg-white">
-                {transactions.map((t) => (
-                  <div key={t.id} className="flex items-center justify-between px-4 py-2.5">
+                {transactions.map((tx) => (
+                  <div key={tx.id} className="flex items-center justify-between px-4 py-2.5">
                     <div>
-                      <p className="text-sm text-slate-700">{t.description}</p>
-                      <p className="text-xs text-slate-400">{new Date(t.createdAt).toLocaleString('fr-FR')}</p>
+                      <p className="text-sm text-slate-700">{tx.description}</p>
+                      <p className="text-xs text-slate-400">{new Date(tx.createdAt).toLocaleString(locale)}</p>
                     </div>
-                    <span className={`text-sm font-semibold ${t.amount >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>{t.amount > 0 ? `+${t.amount}` : t.amount}</span>
+                    <span className={`text-sm font-semibold ${tx.amount >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>{tx.amount > 0 ? `+${tx.amount}` : tx.amount}</span>
                   </div>
                 ))}
               </div>
@@ -307,15 +306,15 @@ export default function Account() {
       {tab === 'securite' && (
         <form onSubmit={changePassword} className="mt-6 space-y-4 rounded-2xl border border-slate-100 bg-white p-6">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Mot de passe actuel</label>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.currentPassword}</label>
             <input type="password" value={pwd.current} onChange={(e) => setPwd((p) => ({ ...p, current: e.target.value }))} placeholder="••••••••" className={inputCls} />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Nouveau mot de passe</label>
-            <input type="password" value={pwd.next} onChange={(e) => setPwd((p) => ({ ...p, next: e.target.value }))} placeholder="Au moins 6 caractères" className={inputCls} />
+            <label className="mb-1.5 block text-sm font-medium text-slate-700">{t.newPassword}</label>
+            <input type="password" value={pwd.next} onChange={(e) => setPwd((p) => ({ ...p, next: e.target.value }))} placeholder={t.atLeast6} className={inputCls} />
           </div>
           <Button type="submit" disabled={!pwd.current || pwd.next.length < 6}>
-            Mettre à jour le mot de passe
+            {t.updatePassword}
           </Button>
         </form>
       )}
