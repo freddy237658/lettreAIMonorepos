@@ -1,4 +1,4 @@
-# Déploiement avec DOKPLOY (Type « Docker Compose »).
+# Déploiement avec DOKPLOY (Type « Docker Compose ») : ce fichier est lu par Dokploy sous le nom docker-compose.yaml.
 # HTTPS et nom de domaine : gérés par Dokploy (Traefik) -> pas de Caddy ici.
 # Les réglages (mots de passe, clés) se saisissent dans l'onglet « Environment » de Dokploy.
 name: lettreai
