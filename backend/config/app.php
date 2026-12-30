@@ -123,4 +123,15 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+
+    /*
+    | Administrateur initial (voir ProductionSeeder). `env()` n'est lu qu'ici, dans un fichier de config.
+    */
+    'initial_admin' => [
+        'email' => env('ADMIN_EMAIL'),
+        'password' => env('ADMIN_PASSWORD'),
+        'first_name' => env('ADMIN_FIRST_NAME', 'Admin'),
+        'name' => env('ADMIN_NAME', 'LettreAI'),
+    ],
+
 ];

@@ -23,12 +23,18 @@ x-laravel-env: &laravel-env
   QUEUE_CONNECTION: sync
   FILESYSTEM_DISK: local
   MAIL_MAILER: smtp
-  MAIL_HOST: ${MAIL_HOST:-smtp.hostinger.com}
-  MAIL_PORT: ${MAIL_PORT:-465}
-  MAIL_SCHEME: ${MAIL_SCHEME:-smtps}
-  MAIL_USERNAME: ${MAIL_USERNAME:-}
-  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  # E-mails via Resend (SMTP) : identifiant « resend », mot de passe = clé API Resend.
+  MAIL_HOST: smtp.resend.com
+  MAIL_PORT: "465"
+  MAIL_SCHEME: smtps
+  MAIL_USERNAME: resend
+  MAIL_PASSWORD: ${RESEND_API_KEY:-}
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@lenuxwood.com}
+  # Administrateur initial (créé une seule fois au démarrage si ces deux variables sont renseignées)
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+  ADMIN_FIRST_NAME: ${ADMIN_FIRST_NAME:-Admin}
+  ADMIN_NAME: ${ADMIN_NAME:-LettreAI}
   MAIL_FROM_NAME: LettreAI
   AI_PROVIDER_ORDER: ${AI_PROVIDER_ORDER:-groq,gemini,openrouter,mistral}
   GROQ_API_KEY: ${GROQ_API_KEY:-}
