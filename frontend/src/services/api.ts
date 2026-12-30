@@ -172,7 +172,9 @@ export const api = {
 
 /** Les ressources Laravel renvoient { data: ... } : on déballe si besoin. */
 export function unwrap<T>(payload: unknown): T {
-  if (payload && typeof payload === 'object' && 'data' in (payload as object)) {
+  // Attention : une lettre contient elle-même un champ « data » (réponses du formulaire). Une ressource
+  // sans enveloppe a un « id » à la racine ; dans ce cas il ne faut surtout PAS la « déballer ».
+  if (payload && typeof payload === 'object' && 'data' in (payload as object) && !('id' in (payload as object))) {
     return (payload as { data: T }).data
   }
   return payload as T
