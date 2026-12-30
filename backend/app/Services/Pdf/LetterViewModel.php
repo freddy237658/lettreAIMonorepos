@@ -297,6 +297,13 @@ final class LetterViewModel
                     break;
             }
 
+            // DomPDF dessine les éléments « fixed » (répétés sur chaque page) PAR-DESSUS le texte de la lettre.
+            // Les décors (aplats, formes, lignes, images) répétés passent donc derrière (z-index négatif) ;
+            // textes, icônes, photo et signature restent au-dessus.
+            if ($el['repeat'] === 'all' && in_array($el['type'], ['rect', 'ellipse', 'line', 'shape', 'image'], true)) {
+                $css .= ' z-index:-1;';
+            }
+
             $out['style'] = $css;
             $elements[] = $out;
         }

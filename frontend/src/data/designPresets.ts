@@ -21,7 +21,7 @@ function doc(partial: Partial<DesignDoc> & { elements: DesignElement[] }): Desig
   return { ...base, ...partial, page: { ...base.page, ...(partial.page ?? {}) } }
 }
 
-export const DESIGN_PRESETS: DesignPreset[] = [
+const BASE_PRESETS: DesignPreset[] = [
   {
     id: 'blank',
     name: 'Page blanche',
@@ -151,3 +151,7 @@ export const DESIGN_PRESETS: DesignPreset[] = [
     }),
   },
 ]
+
+import { PRO_PRESETS } from './designPresetsPro'
+
+export const DESIGN_PRESETS: DesignPreset[] = [...BASE_PRESETS, ...PRO_PRESETS]

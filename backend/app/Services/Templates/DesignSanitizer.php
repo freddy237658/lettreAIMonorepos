@@ -62,12 +62,24 @@ final class DesignSanitizer
         $out['page'] = [
             'background' => self::color($design['page']['background'] ?? null, '#ffffff'),
             'margin' => [
-                'top' => self::num($margin['top'] ?? 22, 8, 60, 22),
-                'right' => self::num($margin['right'] ?? 22, 8, 60, 22),
-                'bottom' => self::num($margin['bottom'] ?? 22, 8, 60, 22),
-                'left' => self::num($margin['left'] ?? 22, 8, 60, 22),
+                // Plafonds larges : une colonne latérale ou un grand en-tête (photo) demandent 70-100 mm.
+                // La zone de texte restante doit rester utilisable : au moins 60 mm de large et 80 mm de haut.
+                'top' => self::num($margin['top'] ?? 22, 8, 120, 22),
+                'right' => self::num($margin['right'] ?? 22, 8, 110, 22),
+                'bottom' => self::num($margin['bottom'] ?? 22, 8, 100, 22),
+                'left' => self::num($margin['left'] ?? 22, 8, 110, 22),
             ],
         ];
+
+        // Si les marges laissent une zone de texte minuscule, on les ramène à des valeurs raisonnables.
+        $m = &$out['page']['margin'];
+        if (self::PAGE_W - $m['left'] - $m['right'] < 60) {
+            $m['left'] = $m['right'] = 22.0;
+        }
+        if (self::PAGE_H - $m['top'] - $m['bottom'] < 80) {
+            $m['top'] = $m['bottom'] = 22.0;
+        }
+        unset($m);
 
         $elements = [];
         $images = 0;

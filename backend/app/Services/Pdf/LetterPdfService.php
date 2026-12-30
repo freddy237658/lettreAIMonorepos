@@ -12,7 +12,7 @@ class LetterPdfService
 {
     // À incrémenter dès qu'on modifie les vues Blade ou LetterViewModel :
     // les PDF déjà enregistrés deviennent obsolètes et sont régénérés.
-    private const RENDER_VERSION = 3; // 2 : mise en page « canvas » ; 3 : polices, formes/icônes SVG, photo, signature
+    private const RENDER_VERSION = 4; // 2 : mise en page « canvas » ; 3 : polices, formes/icônes SVG, photo, signature ; 4 : décors répétés derrière le texte
 
     // Disque PRIVÉ (storage/app/private) : une lettre contient des données personnelles,
     // elle ne doit jamais être accessible par une simple URL (§11, §18).

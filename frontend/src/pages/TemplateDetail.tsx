@@ -11,7 +11,7 @@ export default function TemplateDetail() {
   const { getTemplate, getCategory, loading } = useCatalog()
   const template = getTemplate(templateId)
   const navigate = useNavigate()
-  const { isAuthenticated, plan } = useAuth()
+  const { isAuthenticated, hasPremium } = useAuth()
   const { toggleFavorite, isFavorite } = useLetters()
 
   if (!template && loading) {
@@ -30,7 +30,7 @@ export default function TemplateDetail() {
   }
 
   const category = getCategory(template.categoryId)
-  const locked = template.isPremium && plan === 'gratuit'
+  const locked = template.isPremium && !hasPremium
   const fav = isFavorite(template.id)
 
   function handleUse() {

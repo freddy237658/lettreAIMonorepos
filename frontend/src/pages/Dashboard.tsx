@@ -7,7 +7,7 @@ import { Card, EmptyState } from '@/components/ui/Primitives'
 import { LinkButton } from '@/components/ui/Button'
 
 export default function Dashboard() {
-  const { user, plan, credits } = useAuth()
+  const { user, hasPremium, credits } = useAuth()
   const { letters, favorites } = useLetters()
   const { categories: CATEGORIES, templates: TEMPLATES } = useCatalog()
 
@@ -57,7 +57,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {plan === 'gratuit' && (
+      {!hasPremium && (
         <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-5 text-white sm:flex-row">
           <div>
             <p className="text-sm font-semibold">Accédez à tous les modèles premium</p>

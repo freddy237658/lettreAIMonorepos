@@ -23,7 +23,7 @@ class DesignSanitizerTest extends TestCase
 
         $this->assertSame('#4f46e5', $clean['primaryColor']);
         $this->assertSame('#ffffff', $clean['page']['background']);
-        $this->assertSame(60.0, $clean['page']['margin']['top']);
+        $this->assertSame(120.0, $clean['page']['margin']['top']);
         $this->assertSame(8.0, $clean['page']['margin']['left']);
 
         $this->assertCount(3, $clean['elements']);

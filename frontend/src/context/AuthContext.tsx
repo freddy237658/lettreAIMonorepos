@@ -31,6 +31,8 @@ interface AuthContextValue {
   /** Infinity = illimité */
   credits: number
   plan: PlanId
+  /** Accès aux modèles premium sans payer : formule payante OU administrateur (le serveur applique la même règle). */
+  hasPremium: boolean
   login: (email: string, password: string) => Promise<User>
   loginAsAdmin: (email: string, password: string) => Promise<User>
   register: (input: RegisterInput) => Promise<User>
@@ -165,8 +167,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: !!user,
       loading,
       isAdmin: user?.role === 'admin',
-      credits,
+      // Un administrateur a tous les modèles et des générations illimitées, quelle que soit sa « formule ».
+      credits: user?.role === 'admin' ? Infinity : credits,
       plan,
+      hasPremium: user?.role === 'admin' || plan !== 'gratuit',
       login,
       loginAsAdmin,
       register,

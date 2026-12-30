@@ -26,7 +26,7 @@ const AI_STEPS = ['Analyse de vos informations', "Rédaction par l'IA", 'Mise en
 export default function CreateLetter() {
   const { templateId } = useParams()
   const navigate = useNavigate()
-  const { user, plan, refresh } = useAuth()
+  const { user, hasPremium, isAdmin, refresh } = useAuth()
   const { createLetter, updateLetter } = useLetters()
   const { loadTemplate } = useCatalog()
 
@@ -238,7 +238,7 @@ export default function CreateLetter() {
 
           <div className="mt-7 flex items-center justify-between">
             <p className="text-xs text-slate-400">
-              {plan === 'gratuit' ? "Cette génération consommera 1 crédit." : 'Générations illimitées avec votre plan.'}
+              {!hasPremium ? "Cette génération consommera 1 crédit." : isAdmin ? 'Administrateur : générations illimitées.' : 'Générations illimitées avec votre plan.'}
             </p>
             <Button size="lg" onClick={handleGenerate} icon={<i className="bi bi-stars" />}>
               Générer avec l'IA

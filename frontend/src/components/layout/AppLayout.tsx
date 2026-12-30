@@ -6,7 +6,7 @@ import { Sidebar } from './Sidebar'
 import { NotificationsPanel } from './NotificationsPanel'
 
 export function AppLayout() {
-  const { isAuthenticated, loading, credits, plan } = useAuth()
+  const { isAuthenticated, loading, credits, plan, hasPremium, isAdmin } = useAuth()
   const { notifications } = useLetters()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -47,14 +47,14 @@ export function AppLayout() {
           </button>
 
           <div className="hidden text-sm text-slate-400 lg:block">
-            {plan === 'gratuit' ? (
+            {!hasPremium ? (
               <span>
                 <i className="bi bi-lightning-charge-fill mr-1 text-amber-500" aria-hidden />
                 {credits} crédit{credits > 1 ? 's' : ''} restant{credits > 1 ? 's' : ''} ce mois-ci
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 font-medium text-indigo-600">
-                <i className="bi bi-gem" aria-hidden /> Plan {plan === 'premium' ? 'Premium' : 'Entreprise'} — générations illimitées
+                <i className="bi bi-gem" aria-hidden /> {isAdmin ? 'Administrateur — tous les modèles, sans limite' : `Plan ${plan === 'premium' ? 'Premium' : 'Entreprise'} — générations illimitées`}
               </span>
             )}
           </div>

@@ -30,7 +30,7 @@ const inputCls =
   'w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100'
 
 export default function Account() {
-  const { user, updateProfile, plan, credits, refresh } = useAuth()
+  const { user, updateProfile, plan, credits, refresh, isAdmin } = useAuth()
   const [tab, setTab] = useState<Tab>('profil')
   const [form, setForm] = useState({
     firstName: user?.firstName ?? '',
@@ -226,7 +226,7 @@ export default function Account() {
         <div className="mt-6 space-y-3">
           <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5">
             <p className="text-xs font-semibold uppercase tracking-wide text-indigo-500">Formule actuelle</p>
-            <p className="mt-1 text-lg font-extrabold capitalize text-slate-900">{plan}</p>
+            <p className="mt-1 text-lg font-extrabold capitalize text-slate-900">{isAdmin ? 'Administrateur' : plan}</p>
             <p className="mt-1 text-sm text-slate-600">{credits === Infinity ? 'Générations IA illimitées' : `${credits} crédit${credits > 1 ? 's' : ''} IA restant${credits > 1 ? 's' : ''}`}</p>
             {subscription && (
               <p className="mt-2 text-xs text-slate-500">

@@ -7,7 +7,8 @@
 export const PAGE_W = 210
 export const PAGE_H = 297
 
-export type ElementType = 'rect' | 'ellipse' | 'line' | 'text' | 'image'
+export type ElementType = 'rect' | 'ellipse' | 'line' | 'text' | 'image' | 'shape' | 'icon' | 'photo' | 'signature'
+export type PhotoMask = 'circle' | 'rounded' | 'square'
 
 export interface DesignElement {
   id: string
@@ -20,6 +21,10 @@ export interface DesignElement {
   opacity: number
   /** 'first' = seulement la 1re page (en-tête) ; 'all' = répété sur chaque page (pied de page, bande latérale). */
   repeat: 'first' | 'all'
+  /** Calque masqué (ni à l'écran ni dans le PDF). */
+  hidden?: boolean
+  /** Calque verrouillé : ne peut plus être déplacé par erreur dans l'éditeur. */
+  locked?: boolean
 
   // rect / ellipse / line
   fill?: string // '#rrggbb' ou 'none'
@@ -37,7 +42,17 @@ export interface DesignElement {
   lineHeight?: number
   align?: 'left' | 'center' | 'right'
   color?: string
-  fontFamily?: 'inherit' | 'sans' | 'serif'
+  underline?: boolean
+  /** 'inherit' | 'sans' | 'serif' | clé du catalogue de polices (data/fonts.ts) */
+  fontFamily?: string
+
+  // shape / icon : `glyph` = identifiant du catalogue (data/glyphs.json), couleur = `fill`
+  glyph?: string
+  flipX?: boolean
+  flipY?: boolean
+
+  // photo (photo de profil de l'utilisateur) : `mask`, `radius` (mm, si arrondi), `stroke`/`strokeWidth`
+  mask?: PhotoMask
 
   // image : `src` est le chemin stocké (template-assets/xxx.png), `url` est ajouté par l'API pour l'affichage
   src?: string
@@ -47,6 +62,8 @@ export interface DesignElement {
 export interface DesignDoc {
   version: 1
   fontFamily: 'sans' | 'serif'
+  /** Police du corps de la lettre (clé du catalogue), sinon sans/serif ci-dessus. */
+  bodyFont?: string
   primaryColor: string
   accentColor: string
   page: {
@@ -110,9 +127,13 @@ const DEFAULTS: Record<ElementType, Partial<DesignElement>> = {
   line: { w: 60, h: 0.8, fill: '#4f46e5' },
   text: { w: 80, h: 12, text: 'Votre texte', fontSize: 14, color: '#1f2937', align: 'left', lineHeight: 1.3, fontFamily: 'inherit', bold: false, italic: false, uppercase: false, letterSpacing: 0 },
   image: { w: 30, h: 30, radius: 0 },
+  shape: { w: 40, h: 40, fill: '#7c3aed', glyph: 'triangle' },
+  icon: { w: 6, h: 6, fill: '#4f46e5', glyph: 'i-telephone-fill' },
+  photo: { w: 36, h: 36, mask: 'circle', radius: 6, stroke: 'none', strokeWidth: 0 },
+  signature: { w: 50, h: 18 },
 }
 
-const LABELS: Record<ElementType, string> = { rect: 'Rectangle', ellipse: 'Cercle', line: 'Ligne', text: 'Texte', image: 'Image' }
+const LABELS: Record<ElementType, string> = { rect: 'Rectangle', ellipse: 'Cercle', line: 'Ligne', text: 'Texte', image: 'Image', shape: 'Forme', icon: 'Icône', photo: 'Photo de profil', signature: 'Signature' }
 export const elementLabel = (t: ElementType) => LABELS[t]
 
 export function newElement(type: ElementType, patch: Partial<DesignElement> = {}): DesignElement {

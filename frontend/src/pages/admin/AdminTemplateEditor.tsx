@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/Button'
 import { DesignCanvas } from '@/components/design/DesignCanvas'
 import { PropertiesPanel } from '@/components/design/PropertiesPanel'
 import { PresetsModal } from '@/components/design/PresetsModal'
+import { ToolDrawer } from '@/components/design/ToolDrawer'
+import { GLYPHS } from '@/components/design/Glyph'
 import { PAGE_H, PAGE_W, clone, elementLabel, emptyDesign, newElement, uid, type DesignDoc, type DesignElement, type ElementType } from '@/types/design'
 import type { DesignPreset } from '@/data/designPresets'
 
@@ -42,6 +44,8 @@ interface DragState {
   startX: number
   startY: number
   orig: DesignElement
+  /** Éléments déplacés ensemble (sélection multiple) : leur état au début du geste. */
+  group: DesignElement[]
   snapshot: DesignDoc
   moved: boolean
 }
@@ -72,7 +76,11 @@ export default function AdminTemplateEditor() {
   const [notice, setNotice] = useState<{ ok: boolean; text: string; list?: string[] } | null>(null)
 
   // ---------- état de l'éditeur ----------
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  // Sélection multiple : Maj + clic ajoute/retire un élément. `selectedId` = dernier élément choisi.
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const selectedId = selectedIds.length ? selectedIds[selectedIds.length - 1] : null
+  const setSelectedId = (id: string | null) => setSelectedIds(id ? [id] : [])
+  const [showGrid, setShowGrid] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [showBody, setShowBody] = useState(true)
   const [previewMode, setPreviewMode] = useState(false)
@@ -165,7 +173,7 @@ export default function AdminTemplateEditor() {
   }, [dirty])
 
   // ---------- actions sur les éléments ----------
-  const selected = doc.elements.find((e) => e.id === selectedId) ?? null
+  const selected = selectedIds.length === 1 ? (doc.elements.find((e) => e.id === selectedId) ?? null) : null
 
   const updateElement = useCallback(
     (id: string, patch: Partial<DesignElement>, key?: string) => {
@@ -177,10 +185,11 @@ export default function AdminTemplateEditor() {
   const addElement = useCallback(
     (type: ElementType, patch: Partial<DesignElement> = {}) => {
       const el = newElement(type, patch)
-      // On place le nouvel élément au centre de la feuille, en le décalant légèrement s'il y en a déjà plusieurs.
+      // On place le nouvel élément au centre de la feuille (en le décalant s'il y en a déjà plusieurs),
+      // sauf si l'outil impose une position (bandeaux pleine largeur).
       const n = docRef.current.elements.length % 6
-      el.x = round((PAGE_W - el.w) / 2 + n * 4)
-      el.y = round(70 + n * 6)
+      if (patch.x === undefined) el.x = round((PAGE_W - el.w) / 2 + n * 4)
+      if (patch.y === undefined) el.y = round(70 + n * 6)
       commit({ ...docRef.current, elements: [...docRef.current.elements, el] })
       setSelectedId(el.id)
       return el
@@ -189,18 +198,46 @@ export default function AdminTemplateEditor() {
   )
 
   const removeSelected = useCallback(() => {
-    if (!selectedId) return
-    commit({ ...docRef.current, elements: docRef.current.elements.filter((e) => e.id !== selectedId) })
-    setSelectedId(null)
-  }, [commit, selectedId])
+    if (!selectedIds.length) return
+    commit({ ...docRef.current, elements: docRef.current.elements.filter((e) => !selectedIds.includes(e.id)) })
+    setSelectedIds([])
+  }, [commit, selectedIds])
 
   const duplicateSelected = useCallback(() => {
-    const el = docRef.current.elements.find((e) => e.id === selectedId)
-    if (!el) return
-    const copy = { ...clone(el), id: uid(), x: round(el.x + 5), y: round(el.y + 5) }
-    commit({ ...docRef.current, elements: [...docRef.current.elements, copy] })
-    setSelectedId(copy.id)
-  }, [commit, selectedId])
+    const originals = docRef.current.elements.filter((e) => selectedIds.includes(e.id))
+    if (!originals.length) return
+    const copies = originals.map((el) => ({ ...clone(el), id: uid(), x: round(el.x + 5), y: round(el.y + 5), locked: false }))
+    commit({ ...docRef.current, elements: [...docRef.current.elements, ...copies] })
+    setSelectedIds(copies.map((c) => c.id))
+  }, [commit, selectedIds])
+
+  /** Modifie plusieurs éléments d'un coup (une seule entrée d'historique). */
+  const updateMany = useCallback(
+    (ids: string[], fn: (e: DesignElement) => Partial<DesignElement>, key?: string) => {
+      commit({ ...docRef.current, elements: docRef.current.elements.map((e) => (ids.includes(e.id) ? { ...e, ...fn(e) } : e)) }, key)
+    },
+    [commit],
+  )
+
+  /** Aligne la sélection : sur la feuille s'il n'y a qu'un élément, sinon sur le cadre qui englobe la sélection. */
+  const align = useCallback(
+    (how: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => {
+      const els = docRef.current.elements.filter((e) => selectedIds.includes(e.id) && !e.locked)
+      if (!els.length) return
+      const box = els.length === 1
+        ? { x0: 0, y0: 0, x1: PAGE_W, y1: PAGE_H }
+        : { x0: Math.min(...els.map((e) => e.x)), y0: Math.min(...els.map((e) => e.y)), x1: Math.max(...els.map((e) => e.x + e.w)), y1: Math.max(...els.map((e) => e.y + e.h)) }
+      updateMany(els.map((e) => e.id), (e) => {
+        if (how === 'left') return { x: round(box.x0) }
+        if (how === 'center') return { x: round((box.x0 + box.x1) / 2 - e.w / 2) }
+        if (how === 'right') return { x: round(box.x1 - e.w) }
+        if (how === 'top') return { y: round(box.y0) }
+        if (how === 'middle') return { y: round((box.y0 + box.y1) / 2 - e.h / 2) }
+        return { y: round(box.y1 - e.h) }
+      })
+    },
+    [selectedIds, updateMany],
+  )
 
   /** Change l'ordre d'empilement (le dernier élément du tableau est dessiné au-dessus). */
   const moveLayer = useCallback(
@@ -260,9 +297,19 @@ export default function AdminTemplateEditor() {
     if (previewMode) return
     e.stopPropagation()
     e.preventDefault()
+    // Maj + clic : ajoute/retire de la sélection, sans déplacer.
+    if (e.shiftKey && mode === 'move') {
+      setSelectedIds((ids) => (ids.includes(el.id) ? ids.filter((i) => i !== el.id) : [...ids, el.id]))
+      return
+    }
+    // Clic sur un élément déjà dans une sélection multiple : on garde la sélection pour déplacer le groupe.
+    const keep = mode === 'move' && selectedIds.length > 1 && selectedIds.includes(el.id)
+    if (!keep) setSelectedId(el.id)
+    if (el.locked) return // verrouillé : sélectionnable, mais ni déplaçable ni redimensionnable
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-    setSelectedId(el.id)
-    drag.current = { id: el.id, mode, startX: e.clientX, startY: e.clientY, orig: { ...el }, snapshot: docRef.current, moved: false }
+    const ids = keep ? selectedIds : [el.id]
+    const group = docRef.current.elements.filter((x) => ids.includes(x.id) && !x.locked).map((x) => ({ ...x }))
+    drag.current = { id: el.id, mode, startX: e.clientX, startY: e.clientY, orig: { ...el }, group, snapshot: docRef.current, moved: false }
   }
 
   function onPointerMove(e: RPointerEvent) {
@@ -312,6 +359,14 @@ export default function AdminTemplateEditor() {
     }
 
     setGuides(g)
+    if (d.mode === 'move' && d.group.length > 1) {
+      // Groupe : tous les éléments suivent le même décalage que l'élément saisi.
+      const ox = x - o.x
+      const oy = y - o.y
+      const origin = new Map(d.group.map((el) => [el.id, el]))
+      setDoc({ ...docRef.current, elements: docRef.current.elements.map((el) => { const g0 = origin.get(el.id); return g0 ? { ...el, x: round(g0.x + ox), y: round(g0.y + oy) } : el }) })
+      return
+    }
     setDoc({ ...docRef.current, elements: docRef.current.elements.map((el) => (el.id === d.id ? { ...el, x: round(x), y: round(y), w: round(w), h: round(h) } : el)) })
   }
 
@@ -340,29 +395,27 @@ export default function AdminTemplateEditor() {
       } else if (mod && e.key.toLowerCase() === 'd') {
         e.preventDefault()
         duplicateSelected()
+      } else if (mod && e.key.toLowerCase() === 'a') {
+        e.preventDefault()
+        setSelectedIds(docRef.current.elements.map((x) => x.id))
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (selectedId) {
+        if (selectedIds.length) {
           e.preventDefault()
           removeSelected()
         }
       } else if (e.key === 'Escape') {
-        setSelectedId(null)
-      } else if (selectedId && e.key.startsWith('Arrow')) {
+        setSelectedIds([])
+      } else if (selectedIds.length && e.key.startsWith('Arrow')) {
         e.preventDefault()
         const step = e.shiftKey ? 5 : 1
-        const patch: Partial<DesignElement> = {}
-        const el = docRef.current.elements.find((x) => x.id === selectedId)
-        if (!el) return
-        if (e.key === 'ArrowLeft') patch.x = round(el.x - step)
-        if (e.key === 'ArrowRight') patch.x = round(el.x + step)
-        if (e.key === 'ArrowUp') patch.y = round(el.y - step)
-        if (e.key === 'ArrowDown') patch.y = round(el.y + step)
-        updateElement(selectedId, patch, 'nudge')
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+        updateMany(selectedIds.filter((id) => !docRef.current.elements.find((x) => x.id === id)?.locked), (el) => ({ x: round(el.x + dx), y: round(el.y + dy) }), 'nudge')
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo, redo, duplicateSelected, removeSelected, updateElement, selectedId])
+  }, [undo, redo, duplicateSelected, removeSelected, updateMany, selectedIds])
 
   // ---------- serveur ----------
   async function save(silent = false): Promise<boolean> {
@@ -451,12 +504,6 @@ export default function AdminTemplateEditor() {
 
   const canvasWidth = Math.round(540 * zoom)
   const published = meta.status === 'published'
-  const tools: { type: ElementType; icon: string; label: string }[] = [
-    { type: 'text', icon: 'bi-fonts', label: 'Texte' },
-    { type: 'rect', icon: 'bi-square-fill', label: 'Rectangle' },
-    { type: 'ellipse', icon: 'bi-circle-fill', label: 'Cercle' },
-    { type: 'line', icon: 'bi-dash-lg', label: 'Ligne' },
-  ]
   const ordered = [...doc.elements].reverse() // calque du dessus en premier dans la liste
 
   return (
@@ -525,24 +572,10 @@ export default function AdminTemplateEditor() {
         </div>
       )}
 
-      <div className="grid flex-1 gap-0 lg:grid-cols-[76px_1fr_320px]">
-        {/* ---- Outils ---- */}
-        <div className="flex gap-2 border-b border-slate-200 bg-white p-2 lg:flex-col lg:border-b-0 lg:border-r">
-          {tools.map((t) => (
-            <button key={t.type} type="button" onClick={() => addElement(t.type)} className="flex flex-1 flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-[11px] font-semibold text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 lg:flex-none">
-              <i className={`bi ${t.icon} text-lg`} aria-hidden />
-              {t.label}
-            </button>
-          ))}
-          <button type="button" onClick={() => pickImage()} className="flex flex-1 flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-[11px] font-semibold text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 lg:flex-none">
-            <i className="bi bi-image text-lg" aria-hidden />
-            Image
-          </button>
-          <span className="hidden h-px bg-slate-100 lg:block" />
-          <button type="button" onClick={() => setPresetsOpen(true)} className="flex flex-1 flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-[11px] font-semibold text-slate-600 hover:bg-violet-50 hover:text-violet-700 lg:flex-none">
-            <i className="bi bi-grid-1x2 text-lg" aria-hidden />
-            Modèles
-          </button>
+      <div className="grid flex-1 gap-0 lg:grid-cols-[292px_1fr_320px]">
+        {/* ---- Bibliothèque d'outils ---- */}
+        <div className="border-b border-slate-200 bg-white lg:border-b-0 lg:border-r">
+          <ToolDrawer onAdd={addElement} onPickImage={() => pickImage()} onOpenPresets={() => setPresetsOpen(true)} />
           <input ref={fileRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
         </div>
 
@@ -564,10 +597,38 @@ export default function AdminTemplateEditor() {
               Texte d’exemple
             </label>
             <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600" />
+              Grille
+            </label>
+            <label className="flex items-center gap-1.5">
               <input type="checkbox" checked={previewMode} onChange={(e) => { setPreviewMode(e.target.checked); setSelectedId(null) }} className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600" />
               Aperçu (sans cadres)
             </label>
           </div>
+
+          {selectedIds.length > 0 && !previewMode && (
+            <div className="mx-auto mb-3 flex w-fit flex-wrap items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-1.5 shadow-sm" onPointerDown={(e) => e.stopPropagation()} role="toolbar" aria-label="Alignement">
+              <span className="px-1.5 text-[11px] font-semibold text-slate-500">{selectedIds.length > 1 ? `${selectedIds.length} éléments` : 'Aligner sur la feuille'}</span>
+              {([['left', 'bi-align-start', 'À gauche'], ['center', 'bi-align-center', 'Centrer horizontalement'], ['right', 'bi-align-end', 'À droite'], ['top', 'bi-align-top', 'En haut'], ['middle', 'bi-align-middle', 'Centrer verticalement'], ['bottom', 'bi-align-bottom', 'En bas']] as const).map(([how, icon, title]) => (
+                <button key={how} type="button" title={title} aria-label={title} onClick={() => align(how)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-indigo-50 hover:text-indigo-700">
+                  <i className={`bi ${icon}`} aria-hidden />
+                </button>
+              ))}
+              <span className="mx-1 h-5 w-px bg-slate-200" />
+              <button type="button" title="Mettre devant" aria-label="Mettre devant" onClick={() => selectedIds.forEach((id) => moveLayer(id, 1))} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-indigo-50 hover:text-indigo-700">
+                <i className="bi bi-layer-forward" aria-hidden />
+              </button>
+              <button type="button" title="Mettre derrière" aria-label="Mettre derrière" onClick={() => selectedIds.forEach((id) => moveLayer(id, -1))} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-indigo-50 hover:text-indigo-700">
+                <i className="bi bi-layer-backward" aria-hidden />
+              </button>
+              <button type="button" title="Dupliquer (Ctrl+D)" aria-label="Dupliquer" onClick={duplicateSelected} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-indigo-50 hover:text-indigo-700">
+                <i className="bi bi-copy" aria-hidden />
+              </button>
+              <button type="button" title="Supprimer" aria-label="Supprimer" onClick={removeSelected} className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50">
+                <i className="bi bi-trash3" aria-hidden />
+              </button>
+            </div>
+          )}
 
           <div className="mx-auto" style={{ width: canvasWidth }} onPointerDown={(e) => e.stopPropagation()}>
             <div ref={surfaceRef} className="relative paper-shadow" onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onPointerDown={() => setSelectedId(null)}>
@@ -580,20 +641,22 @@ export default function AdminTemplateEditor() {
                     className="absolute border border-dashed border-indigo-300/80"
                     style={{ left: `${(doc.page.margin.left / PAGE_W) * 100}%`, top: `${(doc.page.margin.top / PAGE_H) * 100}%`, right: `${(doc.page.margin.right / PAGE_W) * 100}%`, bottom: `${(doc.page.margin.bottom / PAGE_H) * 100}%` }}
                   />
+                  {showGrid && <div className="absolute inset-0" style={{ backgroundImage: 'linear-gradient(to right, rgba(99,102,241,.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(99,102,241,.14) 1px, transparent 1px)', backgroundSize: `${(10 / PAGE_W) * 100}% ${(10 / PAGE_H) * 100}%` }} />}
                   {guides.x !== undefined && <div className="absolute inset-y-0 w-px bg-fuchsia-500" style={{ left: `${(guides.x / PAGE_W) * 100}%` }} />}
                   {guides.y !== undefined && <div className="absolute inset-x-0 h-px bg-fuchsia-500" style={{ top: `${(guides.y / PAGE_H) * 100}%` }} />}
 
-                  {doc.elements.map((el) => {
-                    const sel = el.id === selectedId
+                  {doc.elements.filter((el) => !el.hidden).map((el) => {
+                    const sel = selectedIds.includes(el.id)
+                    const single = selectedIds.length === 1
                     return (
                       <div
                         key={el.id}
                         className={`pointer-events-auto absolute touch-none ${sel ? 'outline outline-2 outline-indigo-500' : 'hover:outline hover:outline-1 hover:outline-indigo-300'}`}
-                        style={{ left: `${(el.x / PAGE_W) * 100}%`, top: `${(el.y / PAGE_H) * 100}%`, width: `${(el.w / PAGE_W) * 100}%`, height: `${(el.h / PAGE_H) * 100}%`, cursor: 'move', minWidth: 4, minHeight: 4 }}
+                        style={{ left: `${(el.x / PAGE_W) * 100}%`, top: `${(el.y / PAGE_H) * 100}%`, width: `${(el.w / PAGE_W) * 100}%`, height: `${(el.h / PAGE_H) * 100}%`, cursor: el.locked ? 'not-allowed' : 'move', minWidth: 4, minHeight: 4 }}
                         onPointerDown={(e) => startDrag(e, el, 'move')}
                         title={el.name || elementLabel(el.type)}
                       >
-                        {sel &&
+                        {sel && single && !el.locked &&
                           HANDLES.map(({ h, style, cursor }) => (
                             <span key={h} className="absolute h-2.5 w-2.5 rounded-sm border border-indigo-500 bg-white" style={{ ...style, cursor }} onPointerDown={(e) => startDrag(e, el, h)} />
                           ))}
@@ -617,6 +680,13 @@ export default function AdminTemplateEditor() {
             onReplaceImage={() => selected && pickImage(selected.id)}
           />
 
+          {selectedIds.length > 1 && (
+            <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+              <p className="font-semibold text-slate-700">{selectedIds.length} éléments sélectionnés</p>
+              <p className="mt-1">Glissez-les ensemble, alignez-les avec la barre au-dessus de la feuille, ou cliquez un seul élément pour modifier ses réglages.</p>
+            </div>
+          )}
+
           {selected && (
             <div className="flex gap-2 border-t border-slate-100 px-4 py-3">
               <button type="button" onClick={duplicateSelected} className="flex-1 rounded-lg border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:border-indigo-300 hover:text-indigo-700">
@@ -633,9 +703,15 @@ export default function AdminTemplateEditor() {
             {ordered.length === 0 && <p className="text-xs text-slate-400">Aucun élément. Ajoutez-en depuis la barre d’outils ou choisissez un modèle de départ.</p>}
             <ul className="space-y-1">
               {ordered.map((el) => (
-                <li key={el.id} className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs ${el.id === selectedId ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-50'}`}>
-                  <button type="button" onClick={() => setSelectedId(el.id)} className="min-w-0 flex-1 truncate text-left font-medium">
-                    {el.name || (el.type === 'text' ? (el.text ?? '').split('\n')[0].slice(0, 24) || 'Texte' : elementLabel(el.type))}
+                <li key={el.id} className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs ${selectedIds.includes(el.id) ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-50'} ${el.hidden ? 'opacity-50' : ''}`}>
+                  <button type="button" onClick={(e) => setSelectedIds((ids) => (e.shiftKey ? (ids.includes(el.id) ? ids.filter((i) => i !== el.id) : [...ids, el.id]) : [el.id]))} className="min-w-0 flex-1 truncate text-left font-medium">
+                    {el.name || (el.type === 'text' ? (el.text ?? '').split('\n')[0].slice(0, 24) || 'Texte' : el.type === 'shape' || el.type === 'icon' ? (GLYPHS[el.glyph ?? '']?.label ?? elementLabel(el.type)) : elementLabel(el.type))}
+                  </button>
+                  <button type="button" onClick={() => updateElement(el.id, { hidden: !el.hidden })} className="px-1 text-slate-400 hover:text-slate-800" title={el.hidden ? 'Afficher' : 'Masquer'} aria-label={el.hidden ? 'Afficher le calque' : 'Masquer le calque'}>
+                    <i className={`bi ${el.hidden ? 'bi-eye-slash' : 'bi-eye'}`} aria-hidden />
+                  </button>
+                  <button type="button" onClick={() => updateElement(el.id, { locked: !el.locked })} className={`px-1 hover:text-slate-800 ${el.locked ? 'text-amber-600' : 'text-slate-400'}`} title={el.locked ? 'Déverrouiller' : 'Verrouiller'} aria-label={el.locked ? 'Déverrouiller le calque' : 'Verrouiller le calque'}>
+                    <i className={`bi ${el.locked ? 'bi-lock-fill' : 'bi-unlock'}`} aria-hidden />
                   </button>
                   <button type="button" onClick={() => moveLayer(el.id, 1)} className="px-1 text-slate-400 hover:text-slate-800" title="Mettre devant" aria-label="Mettre devant">
                     <i className="bi bi-chevron-up" aria-hidden />
