@@ -44,7 +44,12 @@ return [
             'driver' => 'openai',
             'base_url' => 'https://api.groq.com/openai/v1',
             'api_key' => env('GROQ_API_KEY'),
-            'model' => env('GROQ_MODEL', 'llama-3.3-70b-versatile'),
+            // llama-3.3-70b-versatile a été ARRÊTÉ par Groq le 16/08/2026 : remplacé par gpt-oss-120b.
+            'model' => env('GROQ_MODEL', 'openai/gpt-oss-120b'),
+            // gpt-oss « réfléchit » avant de répondre : on limite cet effort (rapide, économe en quota)
+            // et on ajoute une marge de tokens pour que la réflexion ne mange pas la lettre.
+            'params' => array_filter(['reasoning_effort' => env('GROQ_REASONING_EFFORT', 'low')]),
+            'reasoning_headroom' => (int) env('GROQ_REASONING_HEADROOM', 1000),
             // Estimation PERSONNELLE du quota quotidien, pour la jauge de la page admin.
             // À ajuster selon le quota réel de votre compte (il change souvent).
             'daily_limit' => (int) env('GROQ_DAILY_LIMIT', 1000),

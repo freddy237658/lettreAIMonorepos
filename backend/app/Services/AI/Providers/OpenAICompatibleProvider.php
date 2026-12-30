@@ -39,12 +39,16 @@ class OpenAICompatibleProvider extends AbstractProvider
                 $request = $request->withToken($this->config['api_key']); // en-tête "Authorization: Bearer ..."
             }
 
-            $response = $request->post(rtrim($this->config['base_url'], '/').'/chat/completions', [
+            // Modèles « à raisonnement » (ex. gpt-oss) : les tokens de réflexion comptent dans max_tokens ;
+            // `reasoning_headroom` ajoute une marge, `params` ajoute des réglages propres au fournisseur.
+            $payload = array_merge([
                 'model' => $this->config['model'],
                 'messages' => $messages,
                 'temperature' => $options['temperature'] ?? 0.7,
-                'max_tokens' => $options['max_tokens'] ?? 1500,
-            ]);
+                'max_tokens' => ($options['max_tokens'] ?? 1500) + (int) ($this->config['reasoning_headroom'] ?? 0),
+            ], $this->config['params'] ?? []);
+
+            $response = $request->post(rtrim($this->config['base_url'], '/').'/chat/completions', $payload);
         } catch (ConnectionException $e) {
             // Délai dépassé, DNS introuvable, connexion refusée...
             throw new AIProviderException($this->name, 'unavailable', $e->getMessage());

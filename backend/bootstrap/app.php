@@ -18,7 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // le vrai protocole (https) et la vraie IP du visiteur (limiteurs de débit, journaux d'audit).
         $middleware->trustProxies(at: '*');
 
-        $middleware->statefulApi();
+        // L'API s'authentifie UNIQUEMENT par jeton Bearer (Sanctum). On n'active donc PAS `statefulApi()` :
+        // il rend « stateful » (cookies + CSRF) toute requête venant du domaine de l'application, et en
+        // production (front et API sur le même domaine) la connexion échouait avec « CSRF token mismatch ».
 
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
