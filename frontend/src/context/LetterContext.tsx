@@ -3,13 +3,13 @@
  *
  * Lettres et favoris viennent de l'API (GET /letters, GET /favorites) et chaque action
  * (créer, modifier, dupliquer, supprimer, mettre en favori) appelle le serveur.
- * Les notifications restent locales pour l'instant (module Notifications du backend = module 9).
+ * Les notifications ont leur propre contexte (NotificationContext) : le serveur les crée, ici on demande juste un rafraîchissement.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { AppNotification, Letter, LetterVersion, PaperStyle, Tone } from '@/types'
+import type { Letter, LetterVersion, PaperStyle, Tone } from '@/types'
 import { api, unwrap } from '@/services/api'
-import { readStore, writeStore, uid } from '@/services/storage'
 import { useAuth } from '@/context/AuthContext'
+import { useNotifications } from '@/context/NotificationContext'
 
 export const DEFAULT_STYLE: PaperStyle = { fontFamily: 'sans', fontSize: 15, lineHeight: 1.6, margin: 'normal', signature: true }
 
@@ -54,7 +54,6 @@ interface LetterContextValue {
   letters: Letter[]
   lettersLoading: boolean
   favorites: string[]
-  notifications: AppNotification[]
   reloadLetters: () => Promise<void>
   createLetter: (input: NewLetterInput) => Promise<Letter>
   fetchLetter: (id: string) => Promise<Letter>
@@ -63,22 +62,9 @@ interface LetterContextValue {
   duplicateLetter: (id: string) => Promise<Letter>
   toggleFavorite: (templateId: string) => Promise<void>
   isFavorite: (templateId: string) => boolean
-  pushNotification: (n: Omit<AppNotification, 'id' | 'createdAt' | 'read'>) => void
-  markAllNotificationsRead: () => void
 }
 
 const LetterContext = createContext<LetterContextValue | null>(null)
-
-const SEED_NOTIFICATIONS: AppNotification[] = [
-  {
-    id: 'seed-1',
-    type: 'info',
-    title: 'Bienvenue sur LettreAI',
-    text: 'Choisissez un modèle, remplissez le formulaire et laissez l’IA rédiger votre lettre.',
-    createdAt: new Date().toISOString(),
-    read: false,
-  },
-]
 
 export function LetterProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
@@ -86,9 +72,7 @@ export function LetterProvider({ children }: { children: ReactNode }) {
   const [letters, setLetters] = useState<Letter[]>([])
   const [lettersLoading, setLettersLoading] = useState(false)
   const [favorites, setFavorites] = useState<string[]>([])
-  const [notifications, setNotifications] = useState<AppNotification[]>(() => readStore('notifications', SEED_NOTIFICATIONS))
-
-  useEffect(() => writeStore('notifications', notifications), [notifications])
+  const { refresh: refreshNotifications } = useNotifications()
 
   const reloadLetters = useCallback(async () => {
     setLettersLoading(true)
@@ -114,10 +98,6 @@ export function LetterProvider({ children }: { children: ReactNode }) {
       .catch(() => {})
   }, [userId, reloadLetters])
 
-  const pushNotification = useCallback((n: Omit<AppNotification, 'id' | 'createdAt' | 'read'>) => {
-    setNotifications((prev) => [{ ...n, id: uid('notif'), createdAt: new Date().toISOString(), read: false }, ...prev].slice(0, 30))
-  }, [])
-
   const createLetter = useCallback(
     async (input: NewLetterInput) => {
       const res = await api.post<unknown>('/letters', {
@@ -130,10 +110,10 @@ export function LetterProvider({ children }: { children: ReactNode }) {
       })
       const letter = mapLetter(unwrap<ApiLetter>(res))
       setLetters((prev) => [letter, ...prev])
-      pushNotification({ type: 'success', title: 'Lettre terminée', text: `« ${letter.title} » a été générée avec succès.` })
+      void refreshNotifications() // le serveur vient de créer « Lettre enregistrée »
       return letter
     },
-    [pushNotification],
+    [refreshNotifications],
   )
 
   const fetchLetter = useCallback(async (id: string) => mapLetter(unwrap<ApiLetter>(await api.get(`/letters/${id}`))), [])
@@ -166,7 +146,6 @@ export function LetterProvider({ children }: { children: ReactNode }) {
       letters,
       lettersLoading,
       favorites,
-      notifications,
       reloadLetters,
       createLetter,
       fetchLetter,
@@ -175,10 +154,8 @@ export function LetterProvider({ children }: { children: ReactNode }) {
       duplicateLetter,
       toggleFavorite,
       isFavorite: (id: string) => favorites.includes(id),
-      pushNotification,
-      markAllNotificationsRead: () => setNotifications((prev) => prev.map((n) => ({ ...n, read: true }))),
     }),
-    [letters, lettersLoading, favorites, notifications, reloadLetters, createLetter, fetchLetter, updateLetter, deleteLetter, duplicateLetter, toggleFavorite, pushNotification],
+    [letters, lettersLoading, favorites, reloadLetters, createLetter, fetchLetter, updateLetter, deleteLetter, duplicateLetter, toggleFavorite],
   )
 
   return <LetterContext.Provider value={value}>{children}</LetterContext.Provider>

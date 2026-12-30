@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { AuthProvider } from '@/context/AuthContext'
+import { NotificationProvider } from '@/context/NotificationContext'
 import { LetterProvider } from '@/context/LetterContext'
 import { CatalogProvider } from '@/context/CatalogContext'
 import { LanguageProvider } from '@/context/LanguageContext'
@@ -14,9 +15,11 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <LanguageProvider>
           <CatalogProvider>
-            <LetterProvider>
-              <App />
-            </LetterProvider>
+            <NotificationProvider>
+              <LetterProvider>
+                <App />
+              </LetterProvider>
+            </NotificationProvider>
           </CatalogProvider>
         </LanguageProvider>
       </AuthProvider>

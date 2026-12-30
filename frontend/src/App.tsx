@@ -23,6 +23,7 @@ import History from '@/pages/History'
 import LetterView from '@/pages/LetterView'
 import Favorites from '@/pages/Favorites'
 import Account from '@/pages/Account'
+import Notifications from '@/pages/Notifications'
 import Settings from '@/pages/Settings'
 
 // les pages admin 
@@ -75,6 +76,7 @@ export default function App() {
           <Route path="mes-lettres" element={<History />} />
           <Route path="lettres/:letterId" element={<LetterView />} />
           <Route path="favoris" element={<Favorites />} />
+          <Route path="notifications" element={<Notifications />} />
           <Route path="mon-compte" element={<Account />} />
           <Route path="parametres" element={<Settings />} />
         </Route>

@@ -105,6 +105,8 @@ export interface AppNotification {
   type: 'success' | 'payment' | 'info' | 'security' | 'template'
   title: string
   text: string
+  /** Chemin interne ouvert au clic (ex. /app/mes-lettres), ou null. */
+  link?: string | null
   createdAt: string
   read: boolean
 }

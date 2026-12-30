@@ -6,6 +6,7 @@ const items = [
   { to: '/app/mes-lettres', label: 'Mes lettres', icon: 'bi-file-earmark-text-fill' },
   { to: '/modeles', label: 'Modèles', icon: 'bi-file-earmark-ruled-fill' },
   { to: '/app/favoris', label: 'Favoris', icon: 'bi-heart-fill' },
+  { to: '/app/notifications', label: 'Notifications', icon: 'bi-bell-fill' },
   { to: '/app/mon-compte', label: 'Mon compte', icon: 'bi-person-fill' },
   { to: '/app/parametres', label: 'Paramètres', icon: 'bi-gear-fill' },
 ]

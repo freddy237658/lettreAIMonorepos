@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
-import { useLetters } from '@/context/LetterContext'
+import { useNotifications } from '@/context/NotificationContext'
 import { Sidebar } from './Sidebar'
 import { NotificationsPanel } from './NotificationsPanel'
 
 export function AppLayout() {
   const { isAuthenticated, loading, credits, plan, hasPremium, isAdmin } = useAuth()
-  const { notifications } = useLetters()
+  const { unreadCount: unread } = useNotifications()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -18,7 +18,6 @@ export function AppLayout() {
     return <Navigate to="/connexion" state={{ from: location.pathname }} replace />
   }
 
-  const unread = notifications.filter((n) => !n.read).length
 
   return (
     <div className="flex min-h-screen bg-[#f7f7fb]">
@@ -69,7 +68,9 @@ export function AppLayout() {
               >
                 <i className="bi bi-bell-fill text-lg" aria-hidden />
                 {unread > 0 && (
-                  <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500" aria-hidden />
+                  <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white" aria-label={`${unread} non lues`}>
+                    {unread > 9 ? '9+' : unread}
+                  </span>
                 )}
               </button>
               {notifOpen && <NotificationsPanel onClose={() => setNotifOpen(false)} />}
