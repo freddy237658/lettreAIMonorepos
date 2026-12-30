@@ -12,11 +12,11 @@ class AppNotification extends Model
 
     protected $table = 'app_notifications';
 
-    protected $fillable = ['user_id', 'type', 'title', 'text', 'read'];
+    protected $fillable = ['user_id', 'type', 'title', 'text', 'link', 'read', 'read_at', 'batch'];
 
     protected function casts(): array
     {
-        return ['read' => 'boolean'];
+        return ['read' => 'boolean', 'read_at' => 'datetime'];
     }
 
     public function user(): BelongsTo

@@ -234,6 +234,7 @@ class PaymentService
         }
 
         $payment->update(['status' => 'echoue', 'failure_reason' => $event->failureReason ?? 'declined']);
+        app(\App\Services\NotificationService::class)->notify($payment->user_id, 'payment', 'Paiement refusé', 'Votre paiement n\'a pas abouti. Aucun montant n\'a été débité : vous pouvez réessayer.', '/tarifs');
 
         return 'failed';
     }
@@ -245,6 +246,7 @@ class PaymentService
         }
 
         $payment->update(['status' => 'rembourse']);
+        app(\App\Services\NotificationService::class)->notify($payment->user_id, 'payment', 'Paiement remboursé', 'Votre paiement a été remboursé.', '/app/mon-compte');
 
         // Abonnement remboursé : on coupe l'accès qu'il donnait (s'il est encore actif).
         if ($payment->subscription_id) {
@@ -287,6 +289,12 @@ class PaymentService
             $subscription = $this->subscriptions->activate($user, $plan, $cycle, 'payment', $endsAt);
             $payment->update(['subscription_id' => $subscription->id]);
         }
+
+        app(\App\Services\NotificationService::class)->notify(
+            $user, 'payment', 'Paiement confirmé',
+            $payment->kind === 'credit_pack' ? "Votre pack « {$payment->label} » a été crédité sur votre compte." : "Votre abonnement est actif : {$payment->label}.",
+            '/app/mon-compte'
+        );
 
         PaymentSucceeded::dispatch($payment);
     }

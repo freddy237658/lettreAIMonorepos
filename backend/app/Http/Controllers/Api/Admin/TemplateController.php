@@ -139,11 +139,18 @@ class TemplateController extends Controller
             ], 422);
         }
 
+        $firstPublication = $template->published_at === null;
+
         $template->update([
             'status' => Template::STATUS_PUBLISHED,
             'published_at' => now(),
             'is_active' => true,
         ]);
+
+        // Annonce uniquement la PREMIÈRE publication (pas de spam si on dépublie puis republie).
+        if ($firstPublication) {
+            app(\App\Services\NotificationService::class)->broadcast('template', 'Nouveau modèle disponible', "« {$template->name} » vient d'être ajouté au catalogue.", 'all', '/modeles/'.$template->slug);
+        }
 
         return $this->respond($template);
     }

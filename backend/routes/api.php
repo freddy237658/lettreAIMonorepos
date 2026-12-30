@@ -213,17 +213,26 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
+// --- Module 9 : notifications internes ---
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/notifications', [\App\Http\Controllers\Api\NotificationController::class, 'index']);
+    Route::get('/notifications/unread-count', [\App\Http\Controllers\Api\NotificationController::class, 'unreadCount']);
+    Route::post('/notifications/read-all', [\App\Http\Controllers\Api\NotificationController::class, 'markAllRead']);
+    Route::post('/notifications/{id}/read', [\App\Http\Controllers\Api\NotificationController::class, 'markRead'])->whereNumber('id');
+    Route::delete('/notifications/{id}', [\App\Http\Controllers\Api\NotificationController::class, 'destroy'])->whereNumber('id');
 
+    Route::prefix('admin')->middleware('admin')->group(function () {
+        Route::post('/notifications/broadcast', [\App\Http\Controllers\Api\Admin\NotificationController::class, 'broadcast']);
+        Route::get('/notifications/broadcasts', [\App\Http\Controllers\Api\Admin\NotificationController::class, 'broadcasts']);
 
+        // --- Module 10 : FAQ (gestion) ---
+        Route::get('/faqs', [\App\Http\Controllers\Api\Admin\FaqController::class, 'index']);
+        Route::post('/faqs', [\App\Http\Controllers\Api\Admin\FaqController::class, 'store']);
+        Route::put('/faqs/reorder', [\App\Http\Controllers\Api\Admin\FaqController::class, 'reorder']);
+        Route::put('/faqs/{faq}', [\App\Http\Controllers\Api\Admin\FaqController::class, 'update']);
+        Route::delete('/faqs/{faq}', [\App\Http\Controllers\Api\Admin\FaqController::class, 'destroy']);
+    });
+});
 
-
-
-
-
-
-
-
-
-
-
-
+// --- Module 10 : FAQ publique ---
+Route::get('/faqs', [\App\Http\Controllers\Api\FaqController::class, 'index']);

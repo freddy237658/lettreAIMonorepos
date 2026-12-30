@@ -73,6 +73,8 @@ class LetterController extends Controller
         // dans le catalogue admin (templates.usage_count).
         $template->increment('usage_count');
 
+        app(\App\Services\NotificationService::class)->notify($request->user(), 'success', 'Lettre enregistrée', "« {$letter->title} » est prête : modifiez-la ou téléchargez le PDF.", '/app/lettres/'.$letter->id);
+
         return new LetterResource($letter->load(['template', 'versions']));
     }
 

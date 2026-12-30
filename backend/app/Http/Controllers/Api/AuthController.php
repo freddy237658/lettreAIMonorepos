@@ -32,6 +32,8 @@ class AuthController extends Controller
             'credits_balance' => 5,
         ]);
 
+        app(\App\Services\NotificationService::class)->notify($user, 'info', 'Bienvenue sur LettreAI', 'Vous avez 5 crédits offerts. Choisissez un modèle pour rédiger votre première lettre.', '/modeles');
+
         CreditTransaction::create([
             'user_id' => $user->id,
             'type' => 'attribution',

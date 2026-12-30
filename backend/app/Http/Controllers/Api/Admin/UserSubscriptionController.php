@@ -29,6 +29,8 @@ class UserSubscriptionController extends Controller
             endsAt: $request->filled('ends_at') ? Carbon::parse($request->input('ends_at')) : null,
         );
 
+        app(\App\Services\NotificationService::class)->notify($user, 'success', 'Abonnement activé', "Votre plan {$plan->name} a été activé.", '/app/mon-compte');
+
         AuditLog::record('subscription.granted', $user, [
             'plan' => $plan->code,
             'cycle' => $cycle,
